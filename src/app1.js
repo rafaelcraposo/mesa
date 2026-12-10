@@ -3,6 +3,12 @@ const FB={apiKey:'AIzaSyBFZV9GJD-gkg7b7DvUWb4upRzl1QmRiTg',authDomain:'mesa-apos
 const QS=new URLSearchParams(location.search);
 const DEMO=QS.has('demo');
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
+/* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
+const BUILD='__BUILD__';
+async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
+  if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!drafts.length){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
+if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
+setTimeout(checkUpdate,1500);setInterval(checkUpdate,5*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 
 /* ================= UTILITÁRIOS ================= */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
