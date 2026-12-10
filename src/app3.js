@@ -177,9 +177,22 @@ function vAjustes(){$('#main').innerHTML=`<h1>Ajustes</h1><form class="card" id=
    ${fld('Unidade da aposta simples (% da banca)',inp('unitSimple',S.unitSimple,'num'))}${fld('Unidade por aposta do sistema (% da banca)',inp('unitSys',S.unitSys,'num'))}
    ${fld('Endereço do serviço do Telegram',inp('worker',S.worker,'url'),1)}${fld('Usuário do bot (sem @)',inp('bot',S.bot))}</div>
    <div class="row" style="margin-top:12px"><button class="btn pri">Salvar ajustes</button></div></form>
+   <div class="card"><h2>Zerar dados</h2><p class="sub">Para recomeçar depois de testes. Usuários (clientes, agentes, administradores), Telegram e ajustes são mantidos. Antes de apagar, o site baixa uma cópia de segurança.</p>
+    <label class="c"><input type="checkbox" id="rz_b" checked> Apostas e valores por cliente (${D.bets.length} apostas)</label>
+    <label class="c"><input type="checkbox" id="rz_a" checked> Contas nas casas e extratos (${D.accounts.length} contas, ${D.ledger.length} lançamentos)</label>
+    <label class="c"><input type="checkbox" id="rz_p"> Celulares e chips (${D.phones.length+D.chips.length})</label>
+    <div class="row" style="margin-top:10px"><button class="btn dng" id="rz">Zerar dados…</button></div></div>
    <div class="card"><h2>Cópia de segurança</h2><p class="sub">Baixa tudo (usuários, apostas, contas, extratos) num arquivo. Guarde de vez em quando.</p><button class="btn" id="bk">Baixar cópia (JSON)</button></div>`;
   const f=$('#sf');f.onsubmit=async e=>{e.preventDefault();const v={books:val(f,'books').split(/\n|,/).map(x=>x.trim()).filter(Boolean),book:val(f,'book'),sport:val(f,'sport'),unitSimple:num(val(f,'unitSimple'))||1.5,unitSys:num(val(f,'unitSys'))||1,worker:val(f,'worker'),bot:val(f,'bot').replace(/^@/,'')};
     await save([{op:'set',c:'meta',id:'settings',v,merge:true}],'Ajustes salvos')};
+  $('#rz').onclick=async()=>{const sel={bets:$('#rz_b').checked,acc:$('#rz_a').checked,ph:$('#rz_p').checked};
+    const cols=[...(sel.bets?['bets','allocs']:[]),...(sel.acc?['accounts','accpriv','ledger']:[]),...(sel.ph?['phones','chips']:[])];
+    if(!cols.length){toast('Marque o que quer apagar');return}
+    const n=cols.reduce((t,c)=>t+D[c].length,0);
+    if(prompt(`Isso apaga ${n} registros para sempre (${cols.join(', ')}). Usuários ficam.\nUma cópia de segurança será baixada antes.\n\nDigite ZERAR para confirmar:`)!=='ZERAR'){toast('Nada foi apagado');return}
+    $('#bk').click();const ops=[];for(const c of cols)for(const x of D[c])ops.push({op:'del',c,id:x.id});
+    $('#rz').disabled=true;for(let i=0;i<ops.length;i+=400){if(!await save(ops.slice(i,i+400))){$('#rz').disabled=false;return}}
+    toast(`Pronto: ${n} registros apagados`);vAjustes()};
   $('#bk').onclick=()=>{const blob=new Blob([JSON.stringify({at:new Date().toISOString(),S,...D},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`mesa-backup-${today()}.json`;a.click()}}
 
 /* ================= CLIENTE ================= */

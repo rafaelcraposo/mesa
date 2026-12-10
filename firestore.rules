@@ -34,7 +34,8 @@ service cloud.firestore {
       allow read: if signed();
       allow create: if admin() && request.resource.data.at == request.time;
       allow update: if admin() && request.resource.data.at == resource.data.at && request.resource.data.by == resource.data.by;
-      allow delete: if false;
+      // só administrador, pelo "Zerar dados" (Ajustes)
+      allow delete: if admin();
     }
     match /allocs/{id} {
       allow read: if admin() || (signed() && (resource.data.clientId == uid() || hasMe(resource.data.agentIds)));
@@ -58,7 +59,8 @@ service cloud.firestore {
       // lançamentos não são apagados nem alterados: só estornados (fica registrado quem, quando e por quê)
       allow update: if (admin() || agentOwns(resource.data))
         && (admin() || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['void', 'voidWhy', 'voidBy', 'voidAt']));
-      allow delete: if false;
+      // agentes nunca apagam; só administrador, pelo "Zerar dados" (Ajustes)
+      allow delete: if admin();
     }
     match /phones/{id} {
       allow read: if staff();
