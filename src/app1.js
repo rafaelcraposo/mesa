@@ -6,7 +6,7 @@ const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 /* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
 const BUILD='__BUILD__';
 async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
-  if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!drafts.length){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
+  if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!drafts.length&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
 if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
 setTimeout(checkUpdate,1500);setInterval(checkUpdate,5*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 
@@ -117,7 +117,7 @@ async function showLogin(){$('#nav').hidden=$('#main').hidden=true;$('#who').inn
     catch(er){$('#lerr').textContent=/invalid|wrong|not-found|credential/.test(er.code||'')?'Usuário ou senha incorretos.':(er.message||er.code)}}}
 let unsubs=[];
 function stopListen(){unsubs.forEach(f=>f());unsubs=[]}
-let listenGen=0,relistenN=0;
+let listenGen=0,relistenN=0,tgWatched=false;
 function listen(){stopListen();listenGen++;const parts={};const q=fb.query,c=n=>fb.collection(FS,n),w=fb.where;
   const L=(col,key,qq)=>unsubs.push(fb.onSnapshot(qq,s=>{parts[col]=parts[col]||{};parts[col][key]=s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}));
     const m=new Map();for(const k in parts[col])for(const x of parts[col][k])m.set(x.id,x);D[col]=[...m.values()];
@@ -130,7 +130,7 @@ function listen(){stopListen();listenGen++;const parts={};const q=fb.query,c=n=>
     for(const n of ['allocs','accounts','ledger'])L(n,'mine',q(c(n),w('clientId','==',ME.id)))}
   afterData()}
 function afterData(){if(!ME)return;if(DEMO)ME=D.users.find(u=>u.id===ME.id)||ME;else{const i=D.users.findIndex(u=>u.id===ME.id);if(i>=0)D.users[i]=ME;else D.users.push(ME)}recompute();$('#gate').innerHTML='';$('#nav').hidden=$('#main').hidden=false;
-  $('#who').innerHTML=`<div class="nm"><b>${esc(ME.name)}</b><span>${ROLE[ME.role]}</span></div><button class="out" id="logout">Sair</button>`;$('#logout').onclick=()=>DEMO?toast('Na demonstração não tem login: use "Ver como" no topo para trocar de pessoa'):fb.signOut(AU);render()}
+  $('#who').innerHTML=`<div class="nm"><b>${esc(ME.name)}</b><span>${ROLE[ME.role]}</span></div><button class="out" id="logout">Sair</button>`;if(!tgWatched){tgWatched=true;setTimeout(tgWatch,500)}$('#logout').onclick=()=>DEMO?toast('Na demonstração não tem login: use "Ver como" no topo para trocar de pessoa'):fb.signOut(AU);render()}
 
 /* ================= NAVEGAÇÃO ================= */
 const sv=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;

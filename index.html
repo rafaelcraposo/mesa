@@ -338,9 +338,9 @@ const QS=new URLSearchParams(location.search);
 const DEMO=QS.has('demo');
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 /* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
-const BUILD='1796922542';
+const BUILD='1796922759';
 async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
-  if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!drafts.length){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
+  if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!drafts.length&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
 if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
 setTimeout(checkUpdate,1500);setInterval(checkUpdate,5*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 
@@ -451,7 +451,7 @@ async function showLogin(){$('#nav').hidden=$('#main').hidden=true;$('#who').inn
     catch(er){$('#lerr').textContent=/invalid|wrong|not-found|credential/.test(er.code||'')?'Usuário ou senha incorretos.':(er.message||er.code)}}}
 let unsubs=[];
 function stopListen(){unsubs.forEach(f=>f());unsubs=[]}
-let listenGen=0,relistenN=0;
+let listenGen=0,relistenN=0,tgWatched=false;
 function listen(){stopListen();listenGen++;const parts={};const q=fb.query,c=n=>fb.collection(FS,n),w=fb.where;
   const L=(col,key,qq)=>unsubs.push(fb.onSnapshot(qq,s=>{parts[col]=parts[col]||{};parts[col][key]=s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}));
     const m=new Map();for(const k in parts[col])for(const x of parts[col][k])m.set(x.id,x);D[col]=[...m.values()];
@@ -464,7 +464,7 @@ function listen(){stopListen();listenGen++;const parts={};const q=fb.query,c=n=>
     for(const n of ['allocs','accounts','ledger'])L(n,'mine',q(c(n),w('clientId','==',ME.id)))}
   afterData()}
 function afterData(){if(!ME)return;if(DEMO)ME=D.users.find(u=>u.id===ME.id)||ME;else{const i=D.users.findIndex(u=>u.id===ME.id);if(i>=0)D.users[i]=ME;else D.users.push(ME)}recompute();$('#gate').innerHTML='';$('#nav').hidden=$('#main').hidden=false;
-  $('#who').innerHTML=`<div class="nm"><b>${esc(ME.name)}</b><span>${ROLE[ME.role]}</span></div><button class="out" id="logout">Sair</button>`;$('#logout').onclick=()=>DEMO?toast('Na demonstração não tem login: use "Ver como" no topo para trocar de pessoa'):fb.signOut(AU);render()}
+  $('#who').innerHTML=`<div class="nm"><b>${esc(ME.name)}</b><span>${ROLE[ME.role]}</span></div><button class="out" id="logout">Sair</button>`;if(!tgWatched){tgWatched=true;setTimeout(tgWatch,500)}$('#logout').onclick=()=>DEMO?toast('Na demonstração não tem login: use "Ver como" no topo para trocar de pessoa'):fb.signOut(AU);render()}
 
 /* ================= NAVEGAÇÃO ================= */
 const sv=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -906,13 +906,25 @@ function vNotif(){const t=ME.tg||{},p=ME.prefs||{};const ready=S.worker&&S.bot;
   $('#tgx')?.addEventListener('click',()=>save([{op:'update',c:'users',id:ME.id,v:{tg:null}}],'Telegram desconectado'));
   $('#tgt')?.addEventListener('click',async()=>{if(DEMO){toast('Demonstração: teste enviado');return}
     try{const r=await fetch(S.worker.replace(/\/$/,'')+'/test',{method:'POST',headers:{authorization:'Bearer '+await idToken()}});toast(r.ok?'Teste enviado. Confira o Telegram':'Não foi possível enviar ('+r.status+')')}catch{toast('Sem conexão com o serviço do Telegram')}});
+  if(tgPending())$('#tgs').innerHTML='Aguardando a confirmação do Telegram… <button class="btn sm" id="tgnow">Já compartilhei, concluir</button>';
+  $('#tgnow')?.addEventListener('click',()=>tgClaim(true));
   $('#tgc')?.addEventListener('click',()=>{const code=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');
-    window.open(`https://t.me/${S.bot}?start=${code}`,'_blank');$('#tgs').textContent='Aguardando você tocar em Iniciar e compartilhar o número no Telegram…';
-    clearInterval(tgPoll);let n=0;tgPoll=setInterval(async()=>{if(++n>100){clearInterval(tgPoll);$('#tgs').textContent='Tempo esgotado. Tente de novo.';return}
-      try{const r=await fetch(S.worker.replace(/\/$/,'')+'/claim?code='+code);if(!r.ok)return;const j=await r.json();if(!j.chat)return;clearInterval(tgPoll);
-        const dg=s=>String(s||'').replace(/\D/g,'').slice(-8);const match=!ME.phone||!j.phone||dg(ME.phone)===dg(j.phone);
-        if(!match){$('#tgs').innerHTML=`<span class="neg">O número do Telegram (${esc(j.phone)}) é diferente do número do seu cadastro. Peça ao seu agente para corrigir o cadastro ou conecte o Telegram do número certo.</span>`;return}
-        await save([{op:'update',c:'users',id:ME.id,v:{tg:{chat:j.chat,name:j.name||'',phone:j.phone||'',at:Date.now()},prefs:{novas:true,encerradas:true,extrato:true,...(ME.prefs||{})}}}],'Telegram conectado')}catch{}},3000)})}
+    try{localStorage.setItem(TGK,JSON.stringify({code,uid:ME.id,at:Date.now()}))}catch{}
+    window.open(`https://t.me/${S.bot}?start=${code}`,'_blank');vNotif();tgWatch()})}
+/* conexão do Telegram: o código fica guardado no aparelho por 30 min, então funciona mesmo se a página recarregar ou fechar */
+const TGK='mesa_tgcode';
+function tgPending(){try{const v=JSON.parse(localStorage.getItem(TGK)||'null');if(v&&v.uid===ME?.id&&Date.now()-v.at<30*60e3&&!ME.tg?.chat)return v;if(v&&(ME?.tg?.chat||Date.now()-v.at>=30*60e3))localStorage.removeItem(TGK)}catch{}return null}
+let tgBusy=false;
+async function tgClaim(manual){const v=tgPending();if(!v||tgBusy||DEMO)return;tgBusy=true;
+  try{const r=await fetch(S.worker.replace(/\/$/,'')+'/claim?code='+v.code,{cache:'no-store'});const j=r.ok?await r.json():{};
+    if(!j.chat){if(manual)toast('Ainda não chegou. No Telegram, toque em Iniciar e depois em Compartilhar meu número');return}
+    try{localStorage.removeItem(TGK)}catch{};clearInterval(tgPoll);
+    const dg=s=>String(s||'').replace(/\D/g,'').slice(-8);const match=!ME.phone||!j.phone||dg(ME.phone)===dg(j.phone);
+    if(!match){openModal(`<div class="mh"><h2>Número diferente</h2><button class="btn ghost" data-close>Fechar</button></div><p>O número do Telegram (${esc(j.phone)}) é diferente do número do seu cadastro (${esc(ME.phone)}). Peça ao seu agente para corrigir o cadastro ou conecte o Telegram do número certo.</p>`);return}
+    await save([{op:'update',c:'users',id:ME.id,v:{tg:{chat:j.chat,name:j.name||'',phone:j.phone||'',at:Date.now()},prefs:{novas:true,encerradas:true,extrato:true,...(ME.prefs||{})}}}],'Telegram conectado ✓');}
+  catch{if(manual)toast('Sem conexão com o serviço do Telegram')}finally{tgBusy=false}}
+function tgWatch(){clearInterval(tgPoll);if(!tgPending())return;tgClaim();tgPoll=setInterval(()=>{if(!tgPending()){clearInterval(tgPoll);return}tgClaim()},3000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ME)tgWatch()});
 
 /* ================= DEMONSTRAÇÃO (?demo=admin|agent|client) ================= */
 function startDemo(){const t=today(),y=addDays(t,-1),d3=addDays(t,-3),d10=addDays(t,-10),ms=(d,h='12:00')=>Date.parse(d+'T'+h);

@@ -209,10 +209,22 @@ function vNotif(){const t=ME.tg||{},p=ME.prefs||{};const ready=S.worker&&S.bot;
   $('#tgx')?.addEventListener('click',()=>save([{op:'update',c:'users',id:ME.id,v:{tg:null}}],'Telegram desconectado'));
   $('#tgt')?.addEventListener('click',async()=>{if(DEMO){toast('Demonstração: teste enviado');return}
     try{const r=await fetch(S.worker.replace(/\/$/,'')+'/test',{method:'POST',headers:{authorization:'Bearer '+await idToken()}});toast(r.ok?'Teste enviado. Confira o Telegram':'Não foi possível enviar ('+r.status+')')}catch{toast('Sem conexão com o serviço do Telegram')}});
+  if(tgPending())$('#tgs').innerHTML='Aguardando a confirmação do Telegram… <button class="btn sm" id="tgnow">Já compartilhei, concluir</button>';
+  $('#tgnow')?.addEventListener('click',()=>tgClaim(true));
   $('#tgc')?.addEventListener('click',()=>{const code=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');
-    window.open(`https://t.me/${S.bot}?start=${code}`,'_blank');$('#tgs').textContent='Aguardando você tocar em Iniciar e compartilhar o número no Telegram…';
-    clearInterval(tgPoll);let n=0;tgPoll=setInterval(async()=>{if(++n>100){clearInterval(tgPoll);$('#tgs').textContent='Tempo esgotado. Tente de novo.';return}
-      try{const r=await fetch(S.worker.replace(/\/$/,'')+'/claim?code='+code);if(!r.ok)return;const j=await r.json();if(!j.chat)return;clearInterval(tgPoll);
-        const dg=s=>String(s||'').replace(/\D/g,'').slice(-8);const match=!ME.phone||!j.phone||dg(ME.phone)===dg(j.phone);
-        if(!match){$('#tgs').innerHTML=`<span class="neg">O número do Telegram (${esc(j.phone)}) é diferente do número do seu cadastro. Peça ao seu agente para corrigir o cadastro ou conecte o Telegram do número certo.</span>`;return}
-        await save([{op:'update',c:'users',id:ME.id,v:{tg:{chat:j.chat,name:j.name||'',phone:j.phone||'',at:Date.now()},prefs:{novas:true,encerradas:true,extrato:true,...(ME.prefs||{})}}}],'Telegram conectado')}catch{}},3000)})}
+    try{localStorage.setItem(TGK,JSON.stringify({code,uid:ME.id,at:Date.now()}))}catch{}
+    window.open(`https://t.me/${S.bot}?start=${code}`,'_blank');vNotif();tgWatch()})}
+/* conexão do Telegram: o código fica guardado no aparelho por 30 min, então funciona mesmo se a página recarregar ou fechar */
+const TGK='mesa_tgcode';
+function tgPending(){try{const v=JSON.parse(localStorage.getItem(TGK)||'null');if(v&&v.uid===ME?.id&&Date.now()-v.at<30*60e3&&!ME.tg?.chat)return v;if(v&&(ME?.tg?.chat||Date.now()-v.at>=30*60e3))localStorage.removeItem(TGK)}catch{}return null}
+let tgBusy=false;
+async function tgClaim(manual){const v=tgPending();if(!v||tgBusy||DEMO)return;tgBusy=true;
+  try{const r=await fetch(S.worker.replace(/\/$/,'')+'/claim?code='+v.code,{cache:'no-store'});const j=r.ok?await r.json():{};
+    if(!j.chat){if(manual)toast('Ainda não chegou. No Telegram, toque em Iniciar e depois em Compartilhar meu número');return}
+    try{localStorage.removeItem(TGK)}catch{};clearInterval(tgPoll);
+    const dg=s=>String(s||'').replace(/\D/g,'').slice(-8);const match=!ME.phone||!j.phone||dg(ME.phone)===dg(j.phone);
+    if(!match){openModal(`<div class="mh"><h2>Número diferente</h2><button class="btn ghost" data-close>Fechar</button></div><p>O número do Telegram (${esc(j.phone)}) é diferente do número do seu cadastro (${esc(ME.phone)}). Peça ao seu agente para corrigir o cadastro ou conecte o Telegram do número certo.</p>`);return}
+    await save([{op:'update',c:'users',id:ME.id,v:{tg:{chat:j.chat,name:j.name||'',phone:j.phone||'',at:Date.now()},prefs:{novas:true,encerradas:true,extrato:true,...(ME.prefs||{})}}}],'Telegram conectado ✓');}
+  catch{if(manual)toast('Sem conexão com o serviço do Telegram')}finally{tgBusy=false}}
+function tgWatch(){clearInterval(tgPoll);if(!tgPending())return;tgClaim();tgPoll=setInterval(()=>{if(!tgPending()){clearInterval(tgPoll);return}tgClaim()},3000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ME)tgWatch()});
