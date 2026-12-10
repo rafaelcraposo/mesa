@@ -1,0 +1,139 @@
+/* ================= CONFIGURAÇÃO ================= */
+const FB={apiKey:'AIzaSyBFZV9GJD-gkg7b7DvUWb4upRzl1QmRiTg',authDomain:'mesa-apostas.firebaseapp.com',projectId:'mesa-apostas',storageBucket:'mesa-apostas.firebasestorage.app',messagingSenderId:'307614993264',appId:'1:307614993264:web:0638f994b3208e20b95db5'};
+const QS=new URLSearchParams(location.search);
+const DEMO=QS.has('demo');
+const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
+
+/* ================= UTILITÁRIOS ================= */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const RES={pending:'Pendente',win:'Green',hw:'½ Green',void:'Devolvida',hl:'½ Red',loss:'Red',done:'Encerrado',canceled:'Cancelada'};
+const ROLE={admin:'Administrador',agent:'Agente',client:'Cliente'};
+const LT={aporte:'Aporte do cliente',retirada:'Devolução ao cliente',deposito:'Depósito na casa',saque:'Saque da casa',custo:'Custo',ajuste:'Ajuste de saldo'};
+const COSTK=['Celular','Chip','Recarga','Outro'];
+const today=()=>new Date().toLocaleDateString('sv-SE');
+const nowHM=()=>new Date().toTimeString().slice(0,5);
+const addDays=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return x.toLocaleDateString('sv-SE')};
+const num=nnum;
+const nid=p=>(p||'x')+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const sg=v=>v>0.004?'+':v<-0.004?'−':'';
+const rs=v=>'R$ '+Math.abs(num(v)).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const brl=v=>sg(v)+rs(v);
+const pc=(v,d=1)=>{if(!isFinite(v))return'—';const t=Math.abs(v*100).toFixed(d);return(+t?(v>0?'+':'−'):'')+t.replace('.',',')+'%'};
+const cls=v=>v>0.004?'pos':v<-0.004?'neg':'';
+const fu=(v,d=2)=>sg(v)+Math.abs(v).toFixed(d).replace('.',',')+'u';
+const dBR=d=>d?d.slice(8,10)+'/'+d.slice(5,7):'';
+const dtBR=ms=>ms?new Date(ms).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+const msDay=ms=>ms?new Date(ms).toLocaleDateString('sv-SE'):'';
+const odd=v=>num(v)?num(v).toFixed(2):'—';
+const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const mName=ym=>MESES[+ym.slice(5,7)-1]+' '+ym.slice(0,4);
+let tt,undoFn=null;
+function toast(m,u){$('#tmsg').textContent=m;undoFn=u||null;$('#tundo').hidden=!u;$('#toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>{$('#toast').classList.remove('show');undoFn=null},u?7000:2800)}
+$('#tundo').onclick=()=>{const f=undoFn;undoFn=null;$('#toast').classList.remove('show');if(f)f()};
+function openModal(html){$('#mbody').innerHTML=html;$('#modal').classList.add('open');const f=$('#mbody').querySelector('input:not([type=checkbox]),select,textarea');if(f&&innerWidth>700)f.focus()}
+function closeModal(){$('#modal').classList.remove('open');$('#mbody').innerHTML=''}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))closeModal()});
+addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+const val=(root,k)=>{const e=root.querySelector(`[name="${k}"]`);return e?(e.type==='checkbox'?e.checked:e.value.trim()):''};
+const opt=(list,v)=>list.map(x=>Array.isArray(x)?`<option value="${esc(x[0])}"${x[0]===v?' selected':''}>${esc(x[1])}</option>`:`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+const fld=(lab,inner,wide)=>`<label class="f${wide?' wide':''}">${lab}${inner}</label>`;
+const inp=(name,v,type='text',extra='')=>`<input name="${name}" type="${type}" value="${esc(v??'')}" ${type==='num'?'inputmode="decimal"':''} ${extra}>`.replace('type="num"','type="text"');
+
+/* ================= ESTADO ================= */
+let D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};
+let S={books:['Bet365','Betano','Superbet','1win','Thunderpick'],book:'Bet365',sport:'CS2',unitSimple:1.5,unitSys:1,worker:'',bot:''};
+let ME=null,bets=[],FIN={},drafts=[];
+const isA=()=>ME?.role==='admin',isG=()=>ME?.role==='agent',isC=()=>ME?.role==='client',isStaff=()=>isA()||isG();
+const U=id=>D.users.find(u=>u.id===id);
+const uname=id=>U(id)?.name||'—';
+const admins=()=>D.users.filter(u=>u.role==='admin'&&u.active!==false).map(u=>u.id);
+const clients=()=>D.users.filter(u=>u.role==='client'&&(isA()||isC()||(u.agentIds||[]).includes(ME.id))).sort((a,b)=>a.name.localeCompare(b.name));
+const agentsAll=()=>D.users.filter(u=>u.role==='agent');
+const ACC=id=>D.accounts.find(a=>a.id===id);
+const PRIV=id=>D.accpriv.find(a=>a.id===id)||{};
+const accName=a=>a?(a.house+(a.nick?' · '+a.nick:'')):'—';
+function recompute(){bets=D.bets;FIN={};const adm=admins();for(const c of D.users.filter(u=>u.role==='client'))FIN[c.id]=clientFin(c.id,D,adm)}
+
+/* ================= BANCO (Firebase ou demonstração) ================= */
+let FS=null,AU=null,fb={},secAuth=null;
+const db={
+  async batch(ops){if(DEMO){for(const o of ops)demoApply(o);afterData();return}
+    const b=fb.writeBatch(FS);for(const o of ops){const r=fb.doc(FS,o.c,o.id);if(o.op==='del')b.delete(r);else if(o.op==='update')b.update(r,o.v);else b.set(r,o.v,o.merge?{merge:true}:undefined)}
+    await b.commit()},
+  set(c,id,v,merge){return this.batch([{op:'set',c,id,v,merge}])},
+  update(c,id,v){return this.batch([{op:'update',c,id,v}])},
+  del(c,id){return this.batch([{op:'del',c,id}])}};
+function demoApply(o){if(o.c==='meta'){if(o.id==='settings')S={...S,...o.v};return}
+  const arr=D[o.c];const i=arr.findIndex(x=>x.id===o.id);
+  const v=o.v&&Object.fromEntries(Object.entries(o.v).map(([k,x])=>[k,x&&x.__ts?Date.now():x]));
+  if(o.op==='del'){if(i>=0)arr.splice(i,1)}else if(o.op==='update'){if(i>=0)arr[i]={...arr[i],...v}}else{if(i>=0&&o.merge)arr[i]={...arr[i],...v};else if(i>=0)arr[i]={id:o.id,...v};else arr.push({id:o.id,...v})}}
+const TS=()=>DEMO?{__ts:1}:fb.serverTimestamp();
+async function save(ops,okMsg,undo){try{await db.batch(ops);if(okMsg)toast(okMsg,undo);return true}catch(e){console.error(e);toast('Não salvou: '+(e.code||e.message||'erro'));return false}}
+
+/* ================= TELEGRAM ================= */
+async function idToken(){return DEMO?'demo':await AU.currentUser.getIdToken()}
+async function notify(items){items=items.filter(x=>x&&x.chat&&x.text);if(!items.length)return;
+  if(DEMO){console.log('[telegram]',items);return}
+  if(!S.worker)return;
+  try{const r=await fetch(S.worker.replace(/\/$/,'')+'/notify',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+await idToken()},body:JSON.stringify({items})});
+    if(!r.ok)console.warn('notify',r.status,await r.text())}catch(e){console.warn('notify',e)}}
+const wants=(u,k)=>u&&u.tg&&u.tg.chat&&u.active!==false&&(u.prefs?.[k]!==false);
+
+/* ================= AUTENTICAÇÃO ================= */
+const mailOf=u=>String(u).trim().toLowerCase().replace(/[^a-z0-9._-]/g,'')+'@'+(FB.authDomain||'mesa.local');
+async function boot(){
+  if(DEMO){startDemo();return}
+  if(!FB.apiKey){$('#gate').innerHTML=`<div class="card login"><h2>Configuração pendente</h2><p class="sub">O site ainda não foi ligado ao banco de dados. Abra com <a href="?demo=admin">?demo=admin</a> para ver a demonstração.</p></div>`;return}
+  const [app,auth,fsm]=await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-auth.js'),import(SDK+'firebase-firestore.js')]);
+  fb={...app,...auth,...fsm};
+  const A=app.initializeApp(FB);
+  FS=fsm.initializeFirestore(A,{localCache:fsm.persistentLocalCache({tabManager:fsm.persistentMultipleTabManager()})});
+  AU=auth.getAuth(A);
+  secAuth=auth.getAuth(app.initializeApp(FB,'sec'));
+  auth.onAuthStateChanged(AU,async user=>{stopListen();
+    if(!user){ME=null;showLogin();return}
+    $('#gate').innerHTML='<div class="empty">Carregando…</div>';
+    fb.onSnapshot(fb.doc(FS,'users',user.uid),s=>{const was=ME?.role;
+      if(!s.exists()){$('#gate').innerHTML=`<div class="card login"><h2>Usuário sem cadastro</h2><p class="sub">Peça ao administrador para cadastrar você.</p><button class="btn" id="out">Sair</button></div>`;$('#out').onclick=()=>fb.signOut(AU);return}
+      ME={id:s.id,...s.data()};
+      if(ME.active===false){stopListen();$('#gate').innerHTML=`<div class="card login"><h2>Acesso desativado</h2><p class="sub">Fale com o seu agente.</p><button class="btn" id="out">Sair</button></div>`;$('#out').onclick=()=>fb.signOut(AU);$('#main').hidden=$('#nav').hidden=true;return}
+      if(was!==ME.role)listen();else afterData()},e=>console.warn(e))})}
+async function showLogin(){$('#nav').hidden=$('#main').hidden=true;$('#who').innerHTML='';
+  let first=false;try{const b=await fb.getDoc(fb.doc(FS,'meta','boot'));first=!b.exists()}catch{}
+  $('#gate').innerHTML=`<form class="card login" id="lf"><h1>${first?'Primeiro acesso':'Entrar'}</h1><p class="sub">${first?'Crie o login do administrador principal.':'Acesso restrito a investidores, agentes e administradores.'}</p>
+   <div class="grid" style="grid-template-columns:1fr">${first?fld('Seu nome',inp('name','')):''}${fld('Usuário',inp('user','','text','autocomplete="username" autocapitalize="none"'))}${fld('Senha',inp('pass','','password','autocomplete="current-password"'))}</div>
+   <div class="row" style="margin-top:12px"><button class="btn pri">${first?'Criar administrador':'Entrar'}</button></div><p class="hint" id="lerr"></p></form>`;
+  $('#lf').onsubmit=async e=>{e.preventDefault();const f=$('#lf'),u=val(f,'user'),p=val(f,'pass');$('#lerr').textContent='';
+    try{if(first){if(p.length<6)throw{message:'A senha precisa de pelo menos 6 caracteres'};const c=await fb.createUserWithEmailAndPassword(AU,mailOf(u),p);
+        const b=fb.writeBatch(FS);b.set(fb.doc(FS,'meta','boot'),{uid:c.user.uid,at:fb.serverTimestamp()});b.set(fb.doc(FS,'users',c.user.uid),{name:val(f,'name')||u,username:u.toLowerCase(),role:'admin',active:true,phone:'',agentIds:[],createdAt:Date.now()});await b.commit()}
+      else await fb.signInWithEmailAndPassword(AU,mailOf(u),p)}
+    catch(er){$('#lerr').textContent=/invalid|wrong|not-found|credential/.test(er.code||'')?'Usuário ou senha incorretos.':(er.message||er.code)}}}
+let unsubs=[];
+function stopListen(){unsubs.forEach(f=>f());unsubs=[]}
+function listen(){stopListen();const parts={};const q=fb.query,c=n=>fb.collection(FS,n),w=fb.where;
+  const L=(col,key,qq)=>unsubs.push(fb.onSnapshot(qq,s=>{parts[col]=parts[col]||{};parts[col][key]=s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}));
+    const m=new Map();for(const k in parts[col])for(const x of parts[col][k])m.set(x.id,x);D[col]=[...m.values()];
+    for(const x of D[col])if(x.at&&x.at.toMillis)x.at=x.at.toMillis();afterData()},e=>console.warn(col,key,e)));
+  unsubs.push(fb.onSnapshot(fb.doc(FS,'meta','settings'),s=>{if(s.exists())S={...S,...s.data()};afterData()},()=>{}));
+  if(isA()){for(const n of ['users','bets','allocs','accounts','accpriv','ledger','phones','chips'])L(n,'all',c(n))}
+  else if(isG()){L('users','staff',q(c('users'),w('role','in',['admin','agent'])));L('users','mine',q(c('users'),w('agentIds','array-contains',ME.id)));L('bets','all',c('bets'));
+    for(const n of ['allocs','accounts','accpriv','ledger'])L(n,'mine',q(c(n),w('agentIds','array-contains',ME.id)));L('phones','all',c('phones'));L('chips','all',c('chips'))}
+  else{L('users','staff',q(c('users'),w('role','in',['admin','agent'])));L('bets','all',c('bets'));
+    for(const n of ['allocs','accounts','ledger'])L(n,'mine',q(c(n),w('clientId','==',ME.id)))}
+  afterData()}
+function afterData(){if(!ME)return;if(DEMO)ME=D.users.find(u=>u.id===ME.id)||ME;else{const i=D.users.findIndex(u=>u.id===ME.id);if(i>=0)D.users[i]=ME;else D.users.push(ME)}recompute();$('#gate').innerHTML='';$('#nav').hidden=$('#main').hidden=false;
+  $('#who').innerHTML=`<b>${esc(ME.name)}</b>${ROLE[ME.role]} · <button id="logout">sair</button>`;$('#logout').onclick=()=>DEMO?location.search='':fb.signOut(AU);render()}
+
+/* ================= NAVEGAÇÃO ================= */
+const VIEWS={admin:[['apostas','Apostas'],['hist','Histórico'],['clientes','Clientes'],['contas','Contas'],['comissoes','Comissões'],['equipe','Equipe'],['ajustes','Ajustes']],
+  agent:[['apostas','Apostas'],['hist','Histórico'],['clientes','Clientes'],['contas','Contas'],['aparelhos','Aparelhos'],['comissoes','Comissões'],['notif','Notificações']],
+  client:[['inicio','Início'],['apostas','Apostas'],['hist','Histórico'],['extrato','Extrato'],['notif','Notificações']]};
+const route=()=>{const h=location.hash.slice(1).split('/');const v=VIEWS[ME.role];return{v:v.some(x=>x[0]===h[0])||h[0]==='cliente'?h[0]:v[0][0],arg:h[1]}};
+addEventListener('hashchange',()=>{if(ME){render();scrollTo(0,0)}});
+let renderT=null;
+function render(){if(!ME)return;const r=route();const pend=visBets().filter(b=>b.result==='pending'&&b.status!=='canceled').length;
+  $('#nav').innerHTML=VIEWS[ME.role].map(([k,n])=>`<a href="#${k}" class="${r.v===k||(r.v==='cliente'&&k==='clientes')?'act':''}">${n}${k==='apostas'&&pend?` <b>${pend}</b>`:''}</a>`).join('');
+  const keep=document.activeElement&&$('#main').contains(document.activeElement)&&document.activeElement.matches('input,textarea,select');
+  if(keep&&r.v==='apostas'&&drafts.length){rPend();return}
+  ({apostas:vApostas,hist:vHist,clientes:vClientes,cliente:vCliente,contas:vContas,aparelhos:vAparelhos,comissoes:vComissoes,equipe:vEquipe,ajustes:vAjustes,inicio:vInicio,extrato:vExtrato,notif:vNotif}[r.v]||vApostas)(r.arg)}

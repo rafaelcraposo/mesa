@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mesa · Acompanhamento de apostas</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: mesa de operação séria e transparente: calma, contábil, sem exagero.
+   IDEA: um livro-caixa compartilhado — cada real tem origem, data e autor.
+   COLOUR and TYPE: névoa clara e verde-petróleo, como a caderneta; números tabulares. Manrope. */
+:root{color-scheme:light dark;--bg:light-dark(#eef2ef,#111816);--card:light-dark(#fff,#18221f);--ink:light-dark(#1d2b28,#e4ece9);--mut:light-dark(#62716d,#93a39e);--line:light-dark(#dbe3df,#27332f);--pri:light-dark(#2d6a63,#79b9ae);--pri-ink:light-dark(#fff,#0f1916);--soft:light-dark(#e2ece9,#1e2e2a);--win:light-dark(#2f855f,#6cc39b);--loss:light-dark(#b0604f,#e2907f);--hw:light-dark(#6aa58a,#94d2b4);--hl:light-dark(#c98b7e,#e8ab9f);--warn:light-dark(#a07a1f,#e0bf6a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.wrap{max-width:980px;margin:0 auto;padding:0 max(4vw,14px) 60px}
+header{padding:16px 0 4px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px}
+.brand i{width:26px;height:26px;border-radius:8px;background:var(--pri);display:inline-block;position:relative}
+.brand i::after{content:"";position:absolute;inset:7px 6px;border-top:2px solid var(--pri-ink);border-bottom:2px solid var(--pri-ink)}
+.who{font-size:13px;color:var(--mut);text-align:right;line-height:1.3}.who b{color:var(--ink);display:block;font-size:14px}
+.who button{background:none;border:0;color:var(--mut);text-decoration:underline;font:inherit;cursor:pointer;padding:0}
+nav{display:flex;gap:4px;margin:12px 0 18px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+nav a{flex-shrink:0;padding:10px 14px;border-radius:999px;color:var(--mut);text-decoration:none;font-weight:700;font-size:15px;white-space:nowrap;min-height:44px;display:inline-flex;align-items:center;gap:6px}
+nav a.act{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+nav a b{background:var(--pri);color:var(--pri-ink);border-radius:99px;font-size:12px;padding:1px 7px}
+h1{font-size:clamp(24px,3.4vw,32px);line-height:1.1;margin:0 0 4px;font-weight:800;text-wrap:balance}
+h2{font-size:19px;margin:0;font-weight:800}h3{font-size:16px;margin:0 0 8px;font-weight:800}
+.card{background:var(--card);border-radius:18px;padding:18px;box-shadow:0 1px 2px rgba(0,0,0,.04);margin-bottom:14px}
+.sub,.hint{color:var(--mut);font-size:14px}.hint{font-size:13px}
+textarea{width:100%;resize:vertical;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font:16px/1.5 Manrope,system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:96px}
+textarea:focus,input:focus,select:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3px var(--soft)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:700 15px Manrope,system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;text-decoration:none}
+.btn:hover{border-color:var(--pri)}.btn:focus-visible,nav a:focus-visible,.rb:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:10px}
+.btn.ghost{border-color:transparent;background:none;color:var(--mut)}
+.btn.dng{color:var(--loss)}
+.btn[disabled]{opacity:.55;cursor:wait}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.grid .wide{grid-column:1/-1}
+label.f{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:3px;font-weight:600}
+label.c{display:flex;align-items:center;gap:8px;font-size:15px;min-height:40px;cursor:pointer}
+label.c input{width:20px;height:20px;min-height:0;accent-color:var(--pri)}
+input,select{font:16px Manrope,system-ui,sans-serif;min-height:42px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);width:100%}
+.draft{border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-top:12px}
+.draft .sel{font-weight:800;margin-bottom:10px}
+details summary{cursor:pointer;color:var(--mut);font-weight:700;font-size:14px;padding:6px 0;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"+ "}details[open]>summary::before{content:"− "}
+.sec{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:26px 0 10px;flex-wrap:wrap}
+.day{font-size:13px;font-weight:800;color:var(--mut);margin:18px 0 6px;display:flex;justify-content:space-between}
+.pc{background:var(--card);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;margin-bottom:8px}
+.pc.click{cursor:pointer}
+.pt{font-weight:800;font-size:15px;color:var(--pri)}
+.pm b{display:block;font-weight:700;line-height:1.35}
+.pm span{font-size:13px;color:var(--mut);display:block}
+.rbs{display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.rb{min-width:44px;min-height:42px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font:800 14px Manrope,system-ui,sans-serif;cursor:pointer;color:var(--mut)}
+.rb.win{color:var(--win)}.rb.loss{color:var(--loss)}.rb.hw{color:var(--hw)}.rb.hl{color:var(--hl)}
+.rb:hover{border-color:currentColor;background:var(--soft)}
+.empty{color:var(--mut);padding:24px 0;text-align:center}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--mut);font-weight:700;padding:8px 6px;border-bottom:1.5px solid var(--line);white-space:nowrap}
+td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
+tr.void td{opacity:.5;text-decoration:line-through}
+td input,td select{min-height:36px;font-size:15px;padding:0 6px}
+td input.w{width:76px}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:800;white-space:nowrap}
+.t-win{color:var(--win);background:color-mix(in srgb,var(--win) 14%,transparent)}.t-loss{color:var(--loss);background:color-mix(in srgb,var(--loss) 14%,transparent)}
+.t-hw{color:var(--hw);background:color-mix(in srgb,var(--hw) 14%,transparent)}.t-hl{color:var(--hl);background:color-mix(in srgb,var(--hl) 14%,transparent)}
+.t-void,.t-pending,.t-canceled,.t-done{color:var(--mut);background:var(--soft)}
+.t-warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+.t-ok{color:var(--pri);background:var(--soft)}
+.pos{color:var(--win)}.neg{color:var(--loss)}
+.kp{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kp>div{background:var(--card);border-radius:14px;padding:12px 14px}.kp b{display:block;font-size:22px;font-weight:800;line-height:1.2;white-space:nowrap}.kp span{font-size:12px;color:var(--mut);font-weight:600;display:block}
+.kp .big{grid-column:span 2}.kp .big b{font-size:32px}
+.lc{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.cc{background:var(--card);border-radius:14px;padding:14px;cursor:pointer;border:1.5px solid transparent;display:block;color:inherit;text-decoration:none}
+.cc:hover{border-color:var(--pri)}.cc b{font-size:17px}.cc .l{display:flex;justify-content:space-between;font-size:14px;color:var(--mut);margin-top:3px}.cc .l em{font-style:normal;color:var(--ink);font-weight:700}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:14px}
+.modal{position:fixed;inset:0;background:rgba(10,20,18,.45);display:none;align-items:flex-start;justify-content:center;padding:4vh 10px;z-index:9;overflow:auto}
+.modal.open{display:flex}.modal>.card{max-width:820px;width:100%}
+.mh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(10px);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:10;display:flex;gap:10px;align-items:center;max-width:92vw}
+.toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
+.toast button{background:none;border:0;color:var(--bg);font:800 14px Manrope,system-ui,sans-serif;text-decoration:underline;cursor:pointer;min-height:36px;padding:0 8px}
+.scroll{overflow-x:auto}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.alert{background:color-mix(in srgb,var(--warn) 12%,var(--card));border:1.5px solid color-mix(in srgb,var(--warn) 50%,transparent);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+.ok{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+.login{max-width:400px;margin:8vh auto}
+.log{font-size:13px;color:var(--mut);border-left:2px solid var(--line);padding-left:10px;margin:4px 0}
+.demo{background:var(--warn);color:#111;text-align:center;font-size:13px;font-weight:700;padding:4px}
+.demo select{min-height:28px;width:auto;font-size:13px;padding:0 4px;background:#fff;color:#111}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:640px){.filters{grid-template-columns:1fr 1fr}.filters input{grid-column:1/-1}.pc{grid-template-columns:44px minmax(0,1fr)}.rbs{grid-column:1/-1;justify-content:flex-start}.kp .big{grid-column:1/-1}.kp b{font-size:20px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font-size:12px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr');c.dataset.l=h?.cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+<div id="demobar" class="demo" hidden></div>
+<div class="wrap">
+<header><div class="brand"><i></i>Mesa</div><div class="who" id="who"></div></header>
+<div id="gate"></div>
+<nav id="nav" hidden></nav>
+<main id="main" hidden></main>
+</div>
+<div class="modal" id="modal"><div class="card" id="mbody"></div></div>
+<div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tundo" hidden>Desfazer</button></div>
+<script type="module">
+/* ================= MOTOR FINANCEIRO (funções puras) =================
+   Regras combinadas com o Rafael:
+   - Saldo de uma conta = depósitos − saques + resultado das apostas resolvidas + ajustes − valor em jogo.
+     Aposta pendente NÃO é prejuízo: fica "em jogo".
+   - Lucro só é realizado num SAQUE da casa: a parte do saque acima do capital ainda dentro da conta é lucro;
+     o resto devolve capital.
+   - Prejuízo só existe quando a conta é ENCERRADA (limitada, bloqueada…): o capital que não voltou vira perda.
+     Custos (celular, chip…) também entram como perda a recuperar.
+   - Lucros novos primeiro recuperam as perdas acumuladas; só o que passar disso é dividido:
+     50% cliente; os outros 50% em 3 terços: cada sócio apostador 1/3 e os agentes do cliente dividem 1/3.
+   - Caixa = dinheiro do cliente fora das casas (com o agente). Banca = contas abertas (saldo + em jogo) + caixa. */
+const R2=v=>Math.round((+v||0)*100)/100;
+const nnum=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
+const ledT=l=>{let t=Date.parse((l.date||'1970-01-01')+'T'+(l.time||'12:00'));if(!isFinite(t))t=0;
+  /* lançado "agora": usa o instante exato do registro, para ficar depois de apostas encerradas no mesmo minuto */
+  const c=l.createdAt||0;if(c>=t&&c<t+(l.time?60000:864e5))return c;return t+30000};
+const allocOn=a=>a.status!=='canceled';
+const allocDone=a=>allocOn(a)&&a.result&&a.result!=='pending';
+function allocPL(a){if(!allocDone(a))return 0;const s=nnum(a.stake),o=nnum(a.odds);
+  if(a.kind==='system')return nnum(a.ret)-s;
+  return a.result==='win'?s*(o-1):a.result==='hw'?s*(o-1)/2:a.result==='loss'?-s:a.result==='hl'?-s/2:0}
+function splitCommission(base,admins,agents){const parts={};const half=base/2;
+  if(!admins.length){agents.forEach(id=>parts[id]=(parts[id]||0)+half/agents.length);return{cli:half,parts}}
+  if(agents.length){admins.forEach(id=>parts[id]=(parts[id]||0)+half*2/3/admins.length);agents.forEach(id=>parts[id]=(parts[id]||0)+half/3/agents.length)}
+  else admins.forEach(id=>parts[id]=(parts[id]||0)+half/admins.length);
+  return{cli:half,parts}}
+/* D = {users, accounts, ledger, allocs}; admins = ids dos sócios apostadores */
+function clientFin(cid,D,admins){
+  const user=D.users.find(u=>u.id===cid)||{agentIds:[]};const agents=user.agentIds||[];
+  const accs=D.accounts.filter(a=>a.clientId===cid);
+  const led=D.ledger.filter(l=>l.clientId===cid&&!l.void);
+  const al=D.allocs.filter(a=>a.clientId===cid&&allocOn(a));
+  const evs=[],A={};
+  for(const ac of accs){const items=[];
+    for(const l of led)if(l.accountId===ac.id&&(l.type==='deposito'||l.type==='saque'||l.type==='ajuste'))items.push({t:ledT(l),k:l.type,v:nnum(l.amount),ref:l});
+    for(const a of al)if(a.accountId===ac.id&&allocDone(a))items.push({t:a.settledAt||a.createdAt||0,k:'pl',v:allocPL(a)});
+    if(ac.status==='encerrada')items.push({t:ac.closedAt||Date.now(),k:'fecha'});
+    items.sort((x,y)=>x.t-y.t||(x.k==='fecha')-(y.k==='fecha'));
+    let dep=0,saq=0,pl=0,aj=0,B=0,cap=0,real=0,loss=0;
+    for(const it of items){
+      if(it.k==='deposito'){dep+=it.v;B+=it.v;cap+=it.v}
+      else if(it.k==='saque'){saq+=it.v;let r=Math.max(0,Math.min(it.v,B-cap));const back=it.v-r,cb=Math.min(back,cap);cap-=cb;r+=back-cb;B-=it.v;
+        if(r>0.004){real+=r;evs.push({t:it.t,k:'lucro',v:r,acc:ac.id,ref:it.ref})}}
+      else if(it.k==='ajuste'){aj+=it.v;B+=it.v}
+      else if(it.k==='pl'){pl+=it.v;B+=it.v}
+      else if(it.k==='fecha'){if(cap>0.004){loss+=cap;evs.push({t:it.t,k:'perda',v:cap,acc:ac.id})}cap=0}}
+    const pend=al.filter(a=>a.accountId===ac.id&&!allocDone(a));
+    const emJogo=pend.reduce((s,a)=>s+nnum(a.stake),0);
+    A[ac.id]={id:ac.id,house:ac.house,status:ac.status,dep:R2(dep),saq:R2(saq),pl:R2(pl),aj:R2(aj),patr:R2(B),emJogo:R2(emJogo),saldo:R2(B-emJogo),cap:R2(cap),real:R2(real),loss:R2(loss),nPend:pend.length,
+      res:R2(B+saq-dep)}}
+  let aportes=0,retiradas=0,dep=0,saq=0,custos=0;
+  for(const l of led){const v=nnum(l.amount);
+    if(l.type==='aporte')aportes+=v;else if(l.type==='retirada')retiradas+=v;else if(l.type==='custo'){custos+=v;evs.push({t:ledT(l),k:'custo',v,ref:l})}
+    else if(l.type==='deposito'&&A[l.accountId])dep+=v;else if(l.type==='saque'&&A[l.accountId])saq+=v}
+  evs.sort((x,y)=>x.t-y.t);
+  let carry=0,lucroReal=0,perdas=0,recup=0,comTot=0,cliPart=0;const com=[];
+  for(const e of evs){
+    if(e.k==='perda'||e.k==='custo'){carry+=e.v;perdas+=e.v;continue}
+    lucroReal+=e.v;const rec=Math.min(e.v,carry);carry-=rec;recup+=rec;const base=e.v-rec;
+    e.rec=rec;e.base=base;
+    if(base>0.004){const s=splitCommission(base,admins,agents);const p=Object.values(s.parts).reduce((a,b)=>a+b,0);comTot+=p;cliPart+=s.cli;
+      com.push({t:e.t,acc:e.acc,lucro:R2(e.v),rec:R2(rec),base:R2(base),cli:R2(s.cli),parts:Object.fromEntries(Object.entries(s.parts).map(([k,v])=>[k,R2(v)])),ref:e.ref,cid})}}
+  const open=Object.values(A).filter(a=>a.status!=='encerrada');
+  const caixa=aportes-retiradas-dep+saq-custos-comTot;
+  const contas=open.reduce((s,a)=>s+a.patr,0);
+  const banca=contas+caixa,investido=aportes-retiradas;
+  const emJogo=open.reduce((s,a)=>s+a.emJogo,0);
+  const plAp=al.filter(allocDone).reduce((s,a)=>s+allocPL(a),0);
+  return{cid,acc:A,evs,com,aportes:R2(aportes),retiradas:R2(retiradas),custos:R2(custos),caixa:R2(caixa),contas:R2(contas),banca:R2(banca),investido:R2(investido),
+    resultado:R2(banca-investido),emJogo:R2(emJogo),saldoContas:R2(contas-emJogo),plApostas:R2(plAp),lucroReal:R2(lucroReal),perdas:R2(perdas),recup:R2(recup),
+    carry:R2(carry),comTot:R2(comTot),cliPart:R2(cliPart)}}
+/* valor sugerido por aposta: simples = 1,5% da banca × unidades; sistema = 1% da banca × nº de apostas × unidades */
+function stakeFor(banca,units,kind,n,S){const pct=kind==='system'?(nnum(S.unitSys)||1)*(nnum(n)||1):(nnum(S.unitSimple)||1.5);return Math.max(0,Math.round(banca*pct/100*nnum(units)))}
+
+const SPORTS=['Futebol','CS2','Dota 2','LoL','Valorant','Outros'];
+const FP=['Over {m}','Under {m}','Handicap {m}','Over {m} time','Under {m} time'];
+const EP=['Over {m}','Under {m}','Player duels'];
+const SERIE=['Vencedor da série','Handicap de mapas','Over mapas','Under mapas','Placar exato'];
+const MOBA=['Vencedor do mapa','Over kills do mapa','Under kills do mapa','Handicap de kills','Over duração','Under duração','First blood'];
+const FPS_T=[['Kills do time',['Handicap de kills','Over kills time','Under kills time'],'T'],['Rounds',['Handicap de rounds','Over rounds','Under rounds','Pistol round'],'T'],['Mapas',['Vencedor da série','Vencedor do mapa','Handicap de mapas','Over mapas','Under mapas','Placar exato'],'T']];
+const mk=(ns,p,a='J')=>ns.map(m=>[m,p,a]);
+const RAW={
+  'Futebol':[...mk(['Chutes','Chutes no gol','Faltas','Faltas sofridas','Desarmes','Passes'],FP),['Cartões',['Recebe cartão','Over cartões','Under cartões','Handicap cartões','Over cartões time','Under cartões time'],'J'],...mk(['Escanteios','Impedimentos'],FP,'T'),['Gols',['Over gols','Under gols','Ambas marcam','Handicap asiático','Over gols time','Under gols time'],'T'],['Jogador marca',['Marca a qualquer momento','Marca o 1º gol','Dá assistência','Marca ou dá assistência'],'J'],['Resultado',['1X2','Dupla chance','Empate anula','Handicap asiático'],'T']],
+  'CS2':[...mk(['Kills','Headshots','Assists','Mortes','First kills','AWP kills'],EP),...FPS_T],
+  'Valorant':[...mk(['Kills','Assists','Mortes','First bloods'],EP),...FPS_T],
+  'Dota 2':[...mk(['Kills','Mortes','Assists','Last hits','GPM'],EP),['Mapa',[...MOBA,'Primeiro Roshan','Primeira torre'],'T'],['Série',SERIE,'T']],
+  'LoL':[...mk(['Kills','Mortes','Assists','CS (farm)'],EP),['Mapa',[...MOBA,'Over dragões','Under dragões','Over barões','Under barões','Over torres','Under torres'],'T'],['Série',SERIE,'T']],
+  'Outros':[]};
+const CAT={};for(const s in RAW)CAT[s]=RAW[s].map(([m,p,a])=>({m,a,l:p.map(x=>x.replace('{m}',m.toLowerCase()))}));
+const ESP=['CS2','Dota 2','LoL','Valorant'];
+const PER={Futebol:['Jogo todo','1º tempo','2º tempo']},PER_E=['Mapa 1','Mapa 2','Mapa 3','Mapas 1-2','Mapas 1-3','Série'];
+const fixSub=s=>/^comparativa|^player duel/i.test(s||'')?'Player duels':(s||'');
+const dirOf=s=>/comparativa|player duel/i.test(s)?'Comparativa':/^over/i.test(s)?'Over':/^under/i.test(s)?'Under':/handicap/i.test(s)?'Handicap':/^ml\b/i.test(s)?'ML':/vencedor|1x2|dupla|empate anula/i.test(s)?'Vencedor':s?'Outro':'';
+const alvoOf=b=>{if(/\btime\b/i.test(b.sub||''))return'Time/jogo';const m=CAT[b.sport]?.find(x=>x.m===b.market);return m?(m.a==='J'?'Jogador':'Time/jogo'):'—'};
+const nz=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const fmtN=v=>String(v).replace('.',',');
+const label=b=>{if(b.opp&&/comparativa|player duel/i.test(b.sub||'')){const v=num(b.line);return(b.player||'?')+(v?' '+(v>0?'+':'')+fmtN(b.line):'')+(v?' x ':' > ')+b.opp+(b.maps?' · '+b.maps:'')}
+  const l=b.line!==''&&b.line!=null?' '+(num(b.line)>0&&/handicap/i.test(b.sub||'')?'+':'')+fmtN(b.line):'';
+  return(b.player||b.event||'?')+(b.opp?' x '+b.opp:'')+' · '+(b.sub||b.market||'?')+l+(b.maps?' ('+b.maps+')':'')};
+const SYN={'Chutes no gol':/chutes?\s+(?:no|ao|a)\s+gol|finaliza\w*\s+(?:no|ao)\s+gol|\bsot\b/i,'Chutes':/\bchutes?\b|finaliza\w*/i,'Faltas sofridas':/faltas?\s+sofridas?/i,'Faltas':/\bfaltas?(?:\s+cometidas)?\b/i,'Desarmes':/\bdesarmes?\b|\btackles?\b/i,'Passes':/\bpasses?\b/i,'Cartões':/cart[aã]o|cart[oõ]es|amarelos?/i,'Escanteios':/escanteios?|\bcantos?\b|\bcorners?\b/i,'Impedimentos':/impedimentos?/i,'Gols':/\bgols?\b|ambas marcam/i,'Jogador marca':/\bmarca\b|anytime/i,'Resultado':/\b1x2\b|dupla chance|empate anula/i,
+  'Kills do time':/kills?\s+(?:do\s+)?time\b|handicap\s+de\s+kills/i,'First kills':/first\s*kills?|\bfk\b|\bentry\b/i,'First bloods':/first\s*bloods?|\bfb\b/i,'AWP kills':/\bawp\b/i,'Headshots':/\bhs\b|headshots?/i,'Kills':/\bkills?\b|\babates?\b/i,'Assists':/\bassist\w*/i,'Mortes':/\bmortes?\b|\bdeaths?\b/i,'Last hits':/last\s*hits?|\blh\b/i,'GPM':/\bgpm\b/i,'CS (farm)':/\bfarm\b/i,'Rounds':/\brounds?\b|\bpistol\b/i,'Mapas':/\bmapas?\b|vencedor|placar/i,'Série':/s[ée]rie|vencedor|placar/i,'Mapa':/dura[cç][aã]o|first blood|roshan|torres?\b|drag[oõ]|bar[aã]o|bar[oõ]es/i};
+const PRI=['Chutes no gol','Faltas sofridas','Kills do time','First kills','First bloods','AWP kills','Headshots','Mapa'];
+const FUT=/\bchutes?\b|finaliza|\bfaltas?\b|escanteio|\bcantos?\b|cart[aã]o|cart[oõ]es|impedimento|desarmes?|\bgols?\b|ambas marcam|\b1x2\b/i;
+const VS=/\s+(?:x|vs\.?|versus)\s+|\s*>\s*/i;
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function sportFromHist(lo){const m={};for(const b of bets)for(const n of[b.player,b.opp])if(n&&n.length>2)m[n.toLowerCase()]=b.sport;
+  for(const n in m)if(new RegExp('(^|[^\\w])'+reEsc(n)+'($|[^\\w])').test(lo))return m[n];return''}
+function pickSub(sport,market,dir,team,hasLine,maps){const L=((CAT[sport]||[]).find(x=>x.m===market)||{l:[]}).l;
+  if(dir==='Comparativa')return'Player duels';
+  if(dir==='ML'){if(market==='Mapas'||market==='Série')return/^mapa \d/i.test(maps)?'Vencedor do mapa':'Vencedor da série';return L.find(l=>/^ml\b/i.test(l))||('ML '+market.toLowerCase()).trim()}
+  if(!dir)return'';return L.find(l=>dirOf(l)===dir&&/\btime\b/i.test(l)===team)||L.find(l=>dirOf(l)===dir)||(dir+' '+market.toLowerCase()).trim()}
+const TIME_RE=/(?:^|\s)([01]?\d|2[0-3])(?::([0-5]\d)|h([0-5]\d)?)(?=\s|$)/i;
+function parseLine(t,ctx={}){const b=blank(),lo=t.toLowerCase();let r=' '+t+' ',dir='',gotDate=false,gotBook=false;
+  const take=re=>{const m=r.match(re);if(m)r=r.replace(m[0],' ');return m};
+  let m=take(/\(([^)]*)\)/);if(m)b.note=m[1].trim();
+  m=take(/@\s*(\d+(?:[.,]\d+)?)/)||take(/\bodds?\s*(\d+(?:[.,]\d+)?)/i);if(m)b.odds=num(m[1]);
+  m=take(/(\d+(?:[.,]\d+)?)\s*u(?:nid\w*)?\b/i);if(m)b.stake=num(m[1]);
+  m=take(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);if(m){const y=m[3]?(m[3].length===2?'20'+m[3]:m[3]):today().slice(0,4);b.date=`${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;gotDate=true}
+  if(take(/(?:^|\s)amanh[ãa](?=\s|$)/i)){b.date=addDays(today(),1);gotDate=true}else if(take(/\bhoje\b/i))gotDate=true;
+  m=take(TIME_RE);if(m)b.time=m[1].padStart(2,'0')+':'+(m[2]||m[3]||'00');
+  for(const bk of S.books)if(new RegExp('(^|[^\\w])'+reEsc(bk.toLowerCase())+'($|[^\\w])').test(lo)){b.book=bk;r=r.replace(new RegExp(reEsc(bk),'i'),' ');gotBook=true;break}
+  if(take(/\b(?:valorant|valo|vct)\b/i))b.sport='Valorant';else if(take(/\bdota\s*2?\b/i))b.sport='Dota 2';else if(take(/\blol\b|league of legends/i))b.sport='LoL';else if(take(/\bcs\s*2?\b|\bcsgo\b/i))b.sport='CS2';
+  else if(take(/\bfutebol\b/i)||FUT.test(r))b.sport='Futebol';else{const h=ctx.sport||sportFromHist(lo+' '+(ctx.event||'').toLowerCase());b.sport=h||(r.split(VS).length===2&&!ESP.includes(defSport())?'CS2':defSport())}
+  const esp=ESP.includes(b.sport);
+  if(esp){m=take(/\b(?:mapas?|m)\s*(\d)\s*[-–a]\s*(\d)\b/i);if(m)b.maps=`Mapas ${m[1]}-${m[2]}`;else{m=take(/\b(?:mapa|m)\s*(\d)\b/i);if(m)b.maps=`Mapa ${m[1]}`;else if(take(/\bs[ée]rie\s+(?:toda|inteira)\b/i))b.maps='Série'}}
+  else if(b.sport==='Futebol'){if(take(/\b1\s*[º°o]?\s*t(?:empo)?\b|primeiro tempo|\bht\b/i))b.maps='1º tempo';else if(take(/\b2\s*[º°o]?\s*t(?:empo)?\b|segundo tempo/i))b.maps='2º tempo'}
+  if(take(/✅|✔\uFE0F?|\bgreen\b/i))b.result='win';else if(take(/❌|✖\uFE0F?|\bred\b/i))b.result='loss';else if(take(/\b(?:void|devolvida|reembolso)\b/i))b.result='void';
+  m=take(/\b(?:over|mais\s+de)\s*(\d+(?:[.,]\d+)?)/i)||take(/\bo\s?(\d+[.,]5)\b/i);if(m){dir='Over';b.line=num(m[1])}
+  else{m=take(/\b(?:under|menos\s+de)\s*(\d+(?:[.,]\d+)?)/i)||take(/\bu\s?(\d+[.,]5)\b/i);if(m){dir='Under';b.line=num(m[1])}
+  else{m=take(/\b(?:hc|handicap|ah)\s*([+-]?\d+(?:[.,]\d+)?)/i);if(m){dir='Handicap';b.line=num(m[1])}else if(take(/\bml\b/i))dir='ML'}}
+  const ms=(CAT[b.sport]||[]).map(x=>x.m).sort((a,c)=>PRI.includes(c)-PRI.includes(a));
+  for(const mm of ms){const re=SYN[mm];if(re&&re.test(r)){b.market=mm;r=r.replace(re,' ');break}}
+  const team=!!take(/\b(?:do\s+|da\s+)?time\b/i);
+  const vs=r.split(VS);
+  if(esp&&vs.length===2){dir='Comparativa';m=vs[1].match(/([+-]\d+(?:[.,]\d+)?)/)||vs[0].match(/([+-]\d+(?:[.,]\d+)?)/);
+    if(m&&b.line==='')b.line=num(m[1]);if(b.line==='')b.line=0;vs[0]=vs[0].replace(/[+-]\d+(?:[.,]\d+)?/,' ');vs[1]=vs[1].replace(/[+-]\d+(?:[.,]\d+)?/,' ');
+    b.player=vs[0].replace(/\s+/g,' ').trim();b.opp=vs[1].replace(/\s+/g,' ').trim()}
+  else if(vs.length===2)b.event=vs.map(x=>x.replace(/\s+/g,' ').trim()).join(' x ');
+  else{if(!dir){m=r.match(/(?:^|\s)([+-]\d+(?:[.,]\d+)?)(?=\s|$)/);if(m){dir='Handicap';b.line=num(m[1]);r=r.replace(m[1],' ')}}b.player=r.replace(/\s+/g,' ').trim()}
+  if(!b.market&&esp&&dir==='ML')b.market='Mapas';
+  if(!b.market&&esp&&dir&&dir!=='Handicap')b.market='Kills';
+  b.sub=pickSub(b.sport,b.market,dir,team,b.line!==''&&!(dir==='Comparativa'&&num(b.line)===0),b.maps);
+  if(!b.time&&ctx.time)b.time=ctx.time;if(!gotDate&&ctx.date)b.date=ctx.date;if(!b.event&&ctx.event)b.event=ctx.event;if(!gotBook&&ctx.book)b.book=ctx.book;
+  return norm(b)}
+function parseBlock(text){const out=[],ctx={};
+  for(const raw of text.split('\n')){const t=raw.replace(/[\u2060\u200b\u00a0]/g,' ').replace(/^\s*[-•*–·]+\s*/,'').trim();if(!t)continue;
+    const isBet=/@\s*\d|\bodds?\s*\d|\d[.,]\d|\d\s*u\b|✅|❌|\b(over|under|hc|handicap|ml)\b|>/i.test(t);
+    if(!isBet){let m;
+      if(m=t.match(/^([01]?\d|2[0-3])(?::([0-5]\d)|h([0-5]\d)?)h?$/i)){ctx.time=m[1].padStart(2,'0')+':'+(m[2]||m[3]||'00');continue}
+      if(/^hoje$/i.test(t)){ctx.date=today();continue}if(/^amanh[ãa]$/i.test(t)){ctx.date=addDays(today(),1);continue}
+      if(m=t.match(/^(\d{1,2})\/(\d{1,2})$/)){ctx.date=`${today().slice(0,4)}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;continue}
+      if(m=t.match(/^([\w .-]{2,24}):$/)){const k=S.books.find(x=>x.toLowerCase()===m[1].trim().toLowerCase());ctx.book=k||m[1].trim();continue}
+      if(/\s(?:x|vs\.?|versus)\s/i.test(t)){ctx.event=t.split(/\s+(?:x|vs\.?|versus)\s+/i).map(x=>x.trim()).join(' x ');const s=sportFromHist(t.toLowerCase());if(s)ctx.sport=s;continue}}
+    out.push({...parseLine(t,ctx),raw:t})}
+  return out}
+
+/* ================= CONFIGURAÇÃO ================= */
+const FB={apiKey:'AIzaSyBFZV9GJD-gkg7b7DvUWb4upRzl1QmRiTg',authDomain:'mesa-apostas.firebaseapp.com',projectId:'mesa-apostas',storageBucket:'mesa-apostas.firebasestorage.app',messagingSenderId:'307614993264',appId:'1:307614993264:web:0638f994b3208e20b95db5'};
+const QS=new URLSearchParams(location.search);
+const DEMO=QS.has('demo');
+const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
+
+/* ================= UTILITÁRIOS ================= */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const RES={pending:'Pendente',win:'Green',hw:'½ Green',void:'Devolvida',hl:'½ Red',loss:'Red',done:'Encerrado',canceled:'Cancelada'};
+const ROLE={admin:'Administrador',agent:'Agente',client:'Cliente'};
+const LT={aporte:'Aporte do cliente',retirada:'Devolução ao cliente',deposito:'Depósito na casa',saque:'Saque da casa',custo:'Custo',ajuste:'Ajuste de saldo'};
+const COSTK=['Celular','Chip','Recarga','Outro'];
+const today=()=>new Date().toLocaleDateString('sv-SE');
+const nowHM=()=>new Date().toTimeString().slice(0,5);
+const addDays=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return x.toLocaleDateString('sv-SE')};
+const num=nnum;
+const nid=p=>(p||'x')+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const sg=v=>v>0.004?'+':v<-0.004?'−':'';
+const rs=v=>'R$ '+Math.abs(num(v)).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const brl=v=>sg(v)+rs(v);
+const pc=(v,d=1)=>{if(!isFinite(v))return'—';const t=Math.abs(v*100).toFixed(d);return(+t?(v>0?'+':'−'):'')+t.replace('.',',')+'%'};
+const cls=v=>v>0.004?'pos':v<-0.004?'neg':'';
+const fu=(v,d=2)=>sg(v)+Math.abs(v).toFixed(d).replace('.',',')+'u';
+const dBR=d=>d?d.slice(8,10)+'/'+d.slice(5,7):'';
+const dtBR=ms=>ms?new Date(ms).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+const msDay=ms=>ms?new Date(ms).toLocaleDateString('sv-SE'):'';
+const odd=v=>num(v)?num(v).toFixed(2):'—';
+const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const mName=ym=>MESES[+ym.slice(5,7)-1]+' '+ym.slice(0,4);
+let tt,undoFn=null;
+function toast(m,u){$('#tmsg').textContent=m;undoFn=u||null;$('#tundo').hidden=!u;$('#toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>{$('#toast').classList.remove('show');undoFn=null},u?7000:2800)}
+$('#tundo').onclick=()=>{const f=undoFn;undoFn=null;$('#toast').classList.remove('show');if(f)f()};
+function openModal(html){$('#mbody').innerHTML=html;$('#modal').classList.add('open');const f=$('#mbody').querySelector('input:not([type=checkbox]),select,textarea');if(f&&innerWidth>700)f.focus()}
+function closeModal(){$('#modal').classList.remove('open');$('#mbody').innerHTML=''}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))closeModal()});
+addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+const val=(root,k)=>{const e=root.querySelector(`[name="${k}"]`);return e?(e.type==='checkbox'?e.checked:e.value.trim()):''};
+const opt=(list,v)=>list.map(x=>Array.isArray(x)?`<option value="${esc(x[0])}"${x[0]===v?' selected':''}>${esc(x[1])}</option>`:`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+const fld=(lab,inner,wide)=>`<label class="f${wide?' wide':''}">${lab}${inner}</label>`;
+const inp=(name,v,type='text',extra='')=>`<input name="${name}" type="${type}" value="${esc(v??'')}" ${type==='num'?'inputmode="decimal"':''} ${extra}>`.replace('type="num"','type="text"');
+
+/* ================= ESTADO ================= */
+let D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};
+let S={books:['Bet365','Betano','Superbet','1win','Thunderpick'],book:'Bet365',sport:'CS2',unitSimple:1.5,unitSys:1,worker:'',bot:''};
+let ME=null,bets=[],FIN={},drafts=[];
+const isA=()=>ME?.role==='admin',isG=()=>ME?.role==='agent',isC=()=>ME?.role==='client',isStaff=()=>isA()||isG();
+const U=id=>D.users.find(u=>u.id===id);
+const uname=id=>U(id)?.name||'—';
+const admins=()=>D.users.filter(u=>u.role==='admin'&&u.active!==false).map(u=>u.id);
+const clients=()=>D.users.filter(u=>u.role==='client'&&(isA()||isC()||(u.agentIds||[]).includes(ME.id))).sort((a,b)=>a.name.localeCompare(b.name));
+const agentsAll=()=>D.users.filter(u=>u.role==='agent');
+const ACC=id=>D.accounts.find(a=>a.id===id);
+const PRIV=id=>D.accpriv.find(a=>a.id===id)||{};
+const accName=a=>a?(a.house+(a.nick?' · '+a.nick:'')):'—';
+function recompute(){bets=D.bets;FIN={};const adm=admins();for(const c of D.users.filter(u=>u.role==='client'))FIN[c.id]=clientFin(c.id,D,adm)}
+
+/* ================= BANCO (Firebase ou demonstração) ================= */
+let FS=null,AU=null,fb={},secAuth=null;
+const db={
+  async batch(ops){if(DEMO){for(const o of ops)demoApply(o);afterData();return}
+    const b=fb.writeBatch(FS);for(const o of ops){const r=fb.doc(FS,o.c,o.id);if(o.op==='del')b.delete(r);else if(o.op==='update')b.update(r,o.v);else b.set(r,o.v,o.merge?{merge:true}:undefined)}
+    await b.commit()},
+  set(c,id,v,merge){return this.batch([{op:'set',c,id,v,merge}])},
+  update(c,id,v){return this.batch([{op:'update',c,id,v}])},
+  del(c,id){return this.batch([{op:'del',c,id}])}};
+function demoApply(o){if(o.c==='meta'){if(o.id==='settings')S={...S,...o.v};return}
+  const arr=D[o.c];const i=arr.findIndex(x=>x.id===o.id);
+  const v=o.v&&Object.fromEntries(Object.entries(o.v).map(([k,x])=>[k,x&&x.__ts?Date.now():x]));
+  if(o.op==='del'){if(i>=0)arr.splice(i,1)}else if(o.op==='update'){if(i>=0)arr[i]={...arr[i],...v}}else{if(i>=0&&o.merge)arr[i]={...arr[i],...v};else if(i>=0)arr[i]={id:o.id,...v};else arr.push({id:o.id,...v})}}
+const TS=()=>DEMO?{__ts:1}:fb.serverTimestamp();
+async function save(ops,okMsg,undo){try{await db.batch(ops);if(okMsg)toast(okMsg,undo);return true}catch(e){console.error(e);toast('Não salvou: '+(e.code||e.message||'erro'));return false}}
+
+/* ================= TELEGRAM ================= */
+async function idToken(){return DEMO?'demo':await AU.currentUser.getIdToken()}
+async function notify(items){items=items.filter(x=>x&&x.chat&&x.text);if(!items.length)return;
+  if(DEMO){console.log('[telegram]',items);return}
+  if(!S.worker)return;
+  try{const r=await fetch(S.worker.replace(/\/$/,'')+'/notify',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+await idToken()},body:JSON.stringify({items})});
+    if(!r.ok)console.warn('notify',r.status,await r.text())}catch(e){console.warn('notify',e)}}
+const wants=(u,k)=>u&&u.tg&&u.tg.chat&&u.active!==false&&(u.prefs?.[k]!==false);
+
+/* ================= AUTENTICAÇÃO ================= */
+const mailOf=u=>String(u).trim().toLowerCase().replace(/[^a-z0-9._-]/g,'')+'@'+(FB.authDomain||'mesa.local');
+async function boot(){
+  if(DEMO){startDemo();return}
+  if(!FB.apiKey){$('#gate').innerHTML=`<div class="card login"><h2>Configuração pendente</h2><p class="sub">O site ainda não foi ligado ao banco de dados. Abra com <a href="?demo=admin">?demo=admin</a> para ver a demonstração.</p></div>`;return}
+  const [app,auth,fsm]=await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-auth.js'),import(SDK+'firebase-firestore.js')]);
+  fb={...app,...auth,...fsm};
+  const A=app.initializeApp(FB);
+  FS=fsm.initializeFirestore(A,{localCache:fsm.persistentLocalCache({tabManager:fsm.persistentMultipleTabManager()})});
+  AU=auth.getAuth(A);
+  secAuth=auth.getAuth(app.initializeApp(FB,'sec'));
+  auth.onAuthStateChanged(AU,async user=>{stopListen();
+    if(!user){ME=null;showLogin();return}
+    $('#gate').innerHTML='<div class="empty">Carregando…</div>';
+    fb.onSnapshot(fb.doc(FS,'users',user.uid),s=>{const was=ME?.role;
+      if(!s.exists()){$('#gate').innerHTML=`<div class="card login"><h2>Usuário sem cadastro</h2><p class="sub">Peça ao administrador para cadastrar você.</p><button class="btn" id="out">Sair</button></div>`;$('#out').onclick=()=>fb.signOut(AU);return}
+      ME={id:s.id,...s.data()};
+      if(ME.active===false){stopListen();$('#gate').innerHTML=`<div class="card login"><h2>Acesso desativado</h2><p class="sub">Fale com o seu agente.</p><button class="btn" id="out">Sair</button></div>`;$('#out').onclick=()=>fb.signOut(AU);$('#main').hidden=$('#nav').hidden=true;return}
+      if(was!==ME.role)listen();else afterData()},e=>console.warn(e))})}
+async function showLogin(){$('#nav').hidden=$('#main').hidden=true;$('#who').innerHTML='';
+  let first=false;try{const b=await fb.getDoc(fb.doc(FS,'meta','boot'));first=!b.exists()}catch{}
+  $('#gate').innerHTML=`<form class="card login" id="lf"><h1>${first?'Primeiro acesso':'Entrar'}</h1><p class="sub">${first?'Crie o login do administrador principal.':'Acesso restrito a investidores, agentes e administradores.'}</p>
+   <div class="grid" style="grid-template-columns:1fr">${first?fld('Seu nome',inp('name','')):''}${fld('Usuário',inp('user','','text','autocomplete="username" autocapitalize="none"'))}${fld('Senha',inp('pass','','password','autocomplete="current-password"'))}</div>
+   <div class="row" style="margin-top:12px"><button class="btn pri">${first?'Criar administrador':'Entrar'}</button></div><p class="hint" id="lerr"></p></form>`;
+  $('#lf').onsubmit=async e=>{e.preventDefault();const f=$('#lf'),u=val(f,'user'),p=val(f,'pass');$('#lerr').textContent='';
+    try{if(first){if(p.length<6)throw{message:'A senha precisa de pelo menos 6 caracteres'};const c=await fb.createUserWithEmailAndPassword(AU,mailOf(u),p);
+        const b=fb.writeBatch(FS);b.set(fb.doc(FS,'meta','boot'),{uid:c.user.uid,at:fb.serverTimestamp()});b.set(fb.doc(FS,'users',c.user.uid),{name:val(f,'name')||u,username:u.toLowerCase(),role:'admin',active:true,phone:'',agentIds:[],createdAt:Date.now()});await b.commit()}
+      else await fb.signInWithEmailAndPassword(AU,mailOf(u),p)}
+    catch(er){$('#lerr').textContent=/invalid|wrong|not-found|credential/.test(er.code||'')?'Usuário ou senha incorretos.':(er.message||er.code)}}}
+let unsubs=[];
+function stopListen(){unsubs.forEach(f=>f());unsubs=[]}
+function listen(){stopListen();const parts={};const q=fb.query,c=n=>fb.collection(FS,n),w=fb.where;
+  const L=(col,key,qq)=>unsubs.push(fb.onSnapshot(qq,s=>{parts[col]=parts[col]||{};parts[col][key]=s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}));
+    const m=new Map();for(const k in parts[col])for(const x of parts[col][k])m.set(x.id,x);D[col]=[...m.values()];
+    for(const x of D[col])if(x.at&&x.at.toMillis)x.at=x.at.toMillis();afterData()},e=>console.warn(col,key,e)));
+  unsubs.push(fb.onSnapshot(fb.doc(FS,'meta','settings'),s=>{if(s.exists())S={...S,...s.data()};afterData()},()=>{}));
+  if(isA()){for(const n of ['users','bets','allocs','accounts','accpriv','ledger','phones','chips'])L(n,'all',c(n))}
+  else if(isG()){L('users','staff',q(c('users'),w('role','in',['admin','agent'])));L('users','mine',q(c('users'),w('agentIds','array-contains',ME.id)));L('bets','all',c('bets'));
+    for(const n of ['allocs','accounts','accpriv','ledger'])L(n,'mine',q(c(n),w('agentIds','array-contains',ME.id)));L('phones','all',c('phones'));L('chips','all',c('chips'))}
+  else{L('users','staff',q(c('users'),w('role','in',['admin','agent'])));L('bets','all',c('bets'));
+    for(const n of ['allocs','accounts','ledger'])L(n,'mine',q(c(n),w('clientId','==',ME.id)))}
+  afterData()}
+function afterData(){if(!ME)return;if(DEMO)ME=D.users.find(u=>u.id===ME.id)||ME;else{const i=D.users.findIndex(u=>u.id===ME.id);if(i>=0)D.users[i]=ME;else D.users.push(ME)}recompute();$('#gate').innerHTML='';$('#nav').hidden=$('#main').hidden=false;
+  $('#who').innerHTML=`<b>${esc(ME.name)}</b>${ROLE[ME.role]} · <button id="logout">sair</button>`;$('#logout').onclick=()=>DEMO?location.search='':fb.signOut(AU);render()}
+
+/* ================= NAVEGAÇÃO ================= */
+const VIEWS={admin:[['apostas','Apostas'],['hist','Histórico'],['clientes','Clientes'],['contas','Contas'],['comissoes','Comissões'],['equipe','Equipe'],['ajustes','Ajustes']],
+  agent:[['apostas','Apostas'],['hist','Histórico'],['clientes','Clientes'],['contas','Contas'],['aparelhos','Aparelhos'],['comissoes','Comissões'],['notif','Notificações']],
+  client:[['inicio','Início'],['apostas','Apostas'],['hist','Histórico'],['extrato','Extrato'],['notif','Notificações']]};
+const route=()=>{const h=location.hash.slice(1).split('/');const v=VIEWS[ME.role];return{v:v.some(x=>x[0]===h[0])||h[0]==='cliente'?h[0]:v[0][0],arg:h[1]}};
+addEventListener('hashchange',()=>{if(ME){render();scrollTo(0,0)}});
+let renderT=null;
+function render(){if(!ME)return;const r=route();const pend=visBets().filter(b=>b.result==='pending'&&b.status!=='canceled').length;
+  $('#nav').innerHTML=VIEWS[ME.role].map(([k,n])=>`<a href="#${k}" class="${r.v===k||(r.v==='cliente'&&k==='clientes')?'act':''}">${n}${k==='apostas'&&pend?` <b>${pend}</b>`:''}</a>`).join('');
+  const keep=document.activeElement&&$('#main').contains(document.activeElement)&&document.activeElement.matches('input,textarea,select');
+  if(keep&&r.v==='apostas'&&drafts.length){rPend();return}
+  ({apostas:vApostas,hist:vHist,clientes:vClientes,cliente:vCliente,contas:vContas,aparelhos:vAparelhos,comissoes:vComissoes,equipe:vEquipe,ajustes:vAjustes,inicio:vInicio,extrato:vExtrato,notif:vNotif}[r.v]||vApostas)(r.arg)}
+
+/* ================= APOSTAS ================= */
+const defSport=()=>SPORTS.includes(S.sport)?S.sport:'CS2';
+const blank=()=>({date:today(),time:'',sport:defSport(),book:S.book||S.books[0]||'',event:'',player:'',opp:'',market:'',sub:'',line:'',maps:'',odds:'',stake:1,result:'pending',note:''});
+function norm(r){const b={...blank(),...Object.fromEntries(Object.entries(r||{}).filter(([k,v])=>v!=null))};
+  ['odds','stake','line'].forEach(k=>{if(b[k]!==''&&b[k]!=null){const s=String(b[k]).trim();b[k]=s===''?'':num(s)}});
+  ['raw','event','player','opp','market','sub','maps','note','sport','book','date','time'].forEach(k=>b[k]=String(b[k]??'').trim());
+  if(!SPORTS.includes(b.sport)){const f=SPORTS.find(s=>s.toLowerCase()===b.sport.toLowerCase());b.sport=f||'Outros'}
+  b.sub=fixSub(b.sub);
+  if(b.time&&!/^\d\d:\d\d$/.test(b.time)){const m=b.time.match(/(\d{1,2})\D?(\d{2})?/);b.time=m?String(Math.min(23,+m[1])).padStart(2,'0')+':'+(m[2]||'00'):''}
+  if(!/^\d{4}-\d\d-\d\d$/.test(b.date))b.date=today();return b}
+const betTitle=b=>b.kind==='system'?(b.raw||'Sistema')+` · sistema ${b.sysK||'?'}/${b.sysN||'?'}`:(b.raw||label(b));
+const allocsOf=id=>D.allocs.filter(a=>a.betId===id);
+const liveAllocs=id=>allocsOf(id).filter(allocOn);
+function visBets(){if(isA())return D.bets;const ids=new Set(D.allocs.map(a=>a.betId));return D.bets.filter(b=>ids.has(b.id))}
+const ascKey=b=>(b.date||'')+' '+(b.time||'99:99');
+const byAsc=(a,b)=>ascKey(a).localeCompare(ascKey(b))||(a.createdAt||0)-(b.createdAt||0);
+const byDesc=(a,b)=>((b.date||'')+(b.time||'')).localeCompare((a.date||'')+(a.time||''))||(b.createdAt||0)-(a.createdAt||0);
+function dayLabel(d){const t=today();if(d===t)return'Hoje';if(d===addDays(t,1))return'Amanhã';if(d===addDays(t,-1))return'Ontem';
+  const x=new Date(d+'T12:00');return isNaN(x)?d:x.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'})}
+const tagRes=r=>`<span class="tag t-${r}">${RES[r]||r}</span>`;
+function sumAl(L){let st=0,pl=0,ret=0;for(const a of L){if(!allocOn(a))continue;st+=num(a.stake);pl+=allocPL(a)}return{st,pl,n:L.filter(allocOn).length}}
+const unitPL=b=>{if(b.kind==='system'||b.status==='canceled')return 0;const u=num(b.units)||1,o=num(b.odds);return b.result==='win'?u*(o-1):b.result==='hw'?u*(o-1)/2:b.result==='loss'?-u:b.result==='hl'?-u/2:0};
+
+function vApostas(){const m=$('#main');
+  m.innerHTML=(isA()?`<section class="card"><h1>Nova aposta</h1><p class="sub">Escreva como na caderneta, uma por linha. Depois de revisar, cada cliente recebe 1 unidade (${String(S.unitSimple).replace('.',',')}% da banca) na conta dele da casa escolhida; dá pra mudar cliente por cliente.</p>
+    <textarea id="q" placeholder="17:00&#10;Heroic x FaZe&#10;frozen +1.5 x broky mapa 1 @1.90 bet365"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn pri" id="rev">Revisar</button><button class="btn" id="sysb">+ Sistema</button><span class="hint" id="qhint"></span></div>
+    <div id="drafts"></div></section>`:'')+
+   `<div class="sec"><h2>Pendentes</h2><span class="sub" id="psum"></span></div><div id="plist"></div>`;
+  if(isA()){$('#rev').onclick=()=>{const t=$('#q').value.trim();if(!t){toast('Escreva pelo menos uma aposta');return}drafts=parseBlock(t).map(b=>mkDraft(b,'simple'));rDrafts()};
+    $('#sysb').onclick=()=>{drafts.push(mkDraft({...blank(),raw:'',sysK:'',sysN:''},'system'));rDrafts()};
+    $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('#rev').click()}});
+    rDrafts()}
+  rPend()}
+
+/* ---- rascunhos com distribuição por cliente ---- */
+function mkDraft(b,kind){const d={...b,kind,units:num(b.stake)||1};delete d.stake;d.allocs=buildAllocs(d,[]);return d}
+const sameHouse=(a,h)=>String(a||'').trim().toLowerCase()===String(h||'').trim().toLowerCase();
+function openAccs(cid,house){return D.accounts.filter(a=>a.clientId===cid&&a.status!=='encerrada'&&(!house||sameHouse(a.house,house)))}
+function buildAllocs(d,prev){return D.users.filter(u=>u.role==='client'&&u.active!==false).sort((a,b)=>a.name.localeCompare(b.name)).map(c=>{
+  const p=prev.find(x=>x.cid===c.id)||{};const accs=openAccs(c.id,d.book);const acc=accs.some(a=>a.id===p.acc)?p.acc:(accs[0]?.id||'');
+  const banca=FIN[c.id]?.banca||0;const units=p.mU?p.units:d.units;
+  const stake=p.mS?p.stake:stakeFor(banca,units,d.kind,d.sysN,S);
+  const on=p.cid?(p.on&&!!acc):(!!acc&&banca>0&&!openAccs(c.id,d.book).find(a=>a.id===acc)?.limited);
+  return{cid:c.id,acc,on,units,stake,odds:p.mO?p.odds:d.odds,line:p.mL?p.line:d.line,mU:p.mU,mS:p.mS,mO:p.mO,mL:p.mL}})}
+const DF=[['raw','Nome da aposta (como você escreveu)','text',1],['date','Data do jogo','date'],['time','Hora','time'],['sport','Esporte','sport'],['book','Casa','book'],['event','Partida','text'],['player','Jogador / time','text'],['opp','Contra','text'],['market','Mercado','text'],['sub','Tipo de aposta','text'],['line','Linha / handicap','text'],['maps','Mapas / período','text'],['odds','Odd','num'],['units','Unidades (todos)','num'],['note','Notas','text']];
+const SF=[['raw','Nome do sistema','text',1],['date','Data do jogo','date'],['time','Hora','time'],['sport','Esporte','sport'],['book','Casa','book'],['sysK','Acertos (ex.: 3)','num'],['sysN','Apostas no sistema (ex.: 7)','num'],['units','Unidades (todos)','num'],['note','Notas','text']];
+function bfield([k,lab,t,wide],v,attr){let i;
+  if(t==='sport'||t==='book'){const arr=t==='sport'?SPORTS:S.books;i=`<select ${attr} data-f="${k}">${opt([...new Set([...arr,v].filter(Boolean))],v)}</select>`}
+  else i=`<input ${attr} data-f="${k}" type="${t==='date'||t==='time'?t:'text'}" ${t==='num'?'inputmode="decimal"':''} value="${esc(v??'')}">`;
+  return fld(lab,i,wide)}
+function allocTable(d,i){const rows=d.allocs.map((a,j)=>{const c=U(a.cid),f=FIN[a.cid]||{},accs=openAccs(a.cid,d.book),A=f.acc?.[a.acc];
+    const warn=a.on&&A&&num(a.stake)>A.saldo+0.004;
+    return`<tr${a.on?'':' style="opacity:.55"'}><td><input type="checkbox" data-i="${i}" data-j="${j}" data-a="on" ${a.on?'checked':''} ${accs.length?'':'disabled'} aria-label="Incluir ${esc(c?.name)}" style="width:20px;min-height:0"></td>
+    <td><b>${esc(c?.name)}</b><div class="hint">banca ${rs(f.banca||0)}</div></td>
+    <td>${accs.length?`<select data-i="${i}" data-j="${j}" data-a="acc">${opt(accs.map(x=>[x.id,accName(x)+(x.limited?' (limitada)':'')]),a.acc)}</select><div class="hint${warn?' neg':''}">livre ${rs(A?.saldo||0)}${warn?' · saldo insuficiente':''}</div>`:'<span class="hint">sem conta nesta casa</span>'}</td>
+    <td><input class="w" data-i="${i}" data-j="${j}" data-a="units" inputmode="decimal" value="${esc(a.units)}"></td>
+    <td><input class="w" data-i="${i}" data-j="${j}" data-a="stake" inputmode="decimal" value="${esc(a.stake)}"></td>
+    ${d.kind==='system'?'':`<td><input class="w" data-i="${i}" data-j="${j}" data-a="odds" inputmode="decimal" value="${esc(a.odds)}"></td><td><input class="w" data-i="${i}" data-j="${j}" data-a="line" value="${esc(a.line)}"></td>`}</tr>`}).join('');
+  const on=d.allocs.filter(a=>a.on),tot=on.reduce((s,a)=>s+num(a.stake),0);
+  return`<details class="dist" data-i="${i}" ${d.open?'open':''}><summary>Distribuição: ${on.length} cliente${on.length===1?'':'s'} · ${rs(tot)}</summary>
+   <div class="scroll"><table><thead><tr><th></th><th>Cliente</th><th>Conta</th><th>Unid.</th><th>R$</th>${d.kind==='system'?'':'<th>Odd</th><th>Linha</th>'}</tr></thead><tbody>${rows||'<tr><td colspan="7" class="empty">Nenhum cliente cadastrado</td></tr>'}</tbody></table></div>
+   <p class="hint">Unidade: ${d.kind==='system'?`${String(S.unitSys).replace('.',',')}% da banca por aposta do sistema`:`${String(S.unitSimple).replace('.',',')}% da banca`}. Odd e linha podem ser diferentes por conta; desmarque quem fica de fora.</p></details>`}
+function rDrafts(){const el=$('#drafts');if(!el)return;
+  el.innerHTML=drafts.map((d,i)=>`<div class="draft" data-i="${i}"><div class="row" style="justify-content:space-between"><div class="sel">${d.kind==='system'?'Sistema':esc(d.raw||label(d))}</div><button class="btn ghost sm" data-rm="${i}">Remover</button></div>
+    <div class="grid">${(d.kind==='system'?SF:DF).map(f=>bfield(f,d[f[0]],`data-i="${i}"`)).join('')}</div>${allocTable(d,i)}</div>`).join('')+
+   (drafts.length?`<div class="row" style="margin-top:12px"><button class="btn pri" id="savd">Lançar ${drafts.length>1?drafts.length+' apostas':drafts[0].kind==='system'?'sistema':'aposta'}</button><button class="btn ghost" id="cand">Descartar</button></div>`:'');
+  if(!drafts.length)return;
+  $('#savd').onclick=saveDrafts;$('#cand').onclick=()=>{drafts=[];rDrafts()};
+  el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{drafts.splice(+b.dataset.rm,1);rDrafts()});
+  el.querySelectorAll('details.dist').forEach(x=>x.ontoggle=()=>{const d=drafts[+x.dataset.i];if(d)d.open=x.open})}
+function onDraftInput(e){const t=e.target,i=+t.dataset.i;const d=drafts[i];if(!d)return;
+  if(t.dataset.f){const k=t.dataset.f;d[k]=['odds','units','sysK','sysN'].includes(k)?(t.value.trim()===''?'':num(t.value)):t.value;
+    if(['book','units','odds','line','sysN'].includes(k)&&e.type==='change'){d.allocs=buildAllocs(d,d.allocs);const det=t.closest('.draft').querySelector('details.dist');det.outerHTML=allocTable(d,i);t.closest('.draft').querySelector('details.dist').ontoggle=function(){if(drafts.includes(d))d.open=this.open}}
+    return}
+  if(t.dataset.a){const a=d.allocs[+t.dataset.j],k=t.dataset.a;
+    if(k==='on')a.on=t.checked;else if(k==='acc')a.acc=t.value;
+    else if(k==='units'){a.units=num(t.value);a.mU=true;if(!a.mS){a.stake=stakeFor(FIN[a.cid]?.banca||0,a.units,d.kind,d.sysN,S)}}
+    else if(k==='stake'){a.stake=num(t.value);a.mS=true}else if(k==='odds'){a.odds=num(t.value);a.mO=true}else if(k==='line'){a.line=t.value;a.mL=true}
+    if(e.type==='change'){const det=t.closest('details.dist');const y=scrollY;det.outerHTML=allocTable(d,i);const nd=document.querySelector(`.draft[data-i="${i}"] details.dist`);nd.ontoggle=function(){if(drafts.includes(d))d.open=this.open};scrollTo(0,y)}}}
+document.addEventListener('input',e=>{if(e.target.closest('#drafts'))onDraftInput(e)});
+document.addEventListener('change',e=>{if(e.target.closest('#drafts'))onDraftInput(e)});
+async function saveDrafts(){const ops=[],msgs=[],now=Date.now();
+  for(const [i,d] of drafts.entries()){const on=d.allocs.filter(a=>a.on&&a.acc&&num(a.stake)>0);
+    if(d.kind!=='system'&&!(num(d.odds)>1)){toast(`Aposta ${i+1}: falta a odd`);return}
+    if(d.kind==='system'&&!(num(d.sysN)>0)){toast('Sistema: informe quantas apostas tem');return}
+    if(!on.length){toast(`Aposta ${i+1}: nenhum cliente marcado`);return}
+    if(d.kind!=='system'&&on.some(a=>!(num(a.odds)>1))){toast(`Aposta ${i+1}: algum cliente está sem odd`);return}}
+  const created=[];
+  for(const d of drafts){const id=nid('b');const b=norm(d);
+    const bet={raw:b.raw||'',date:b.date,time:b.time,sport:b.sport,book:b.book,event:b.event,player:b.player,opp:b.opp,market:b.market,sub:b.sub,line:b.line,maps:b.maps,odds:d.kind==='system'?'':num(d.odds),units:num(d.units)||1,note:b.note,
+      kind:d.kind,sysK:d.kind==='system'?num(d.sysK)||'':'',sysN:d.kind==='system'?num(d.sysN):'',result:'pending',status:'on',by:ME.id,createdAt:now,at:TS(),log:[]};
+    ops.push({op:'set',c:'bets',id,v:bet});
+    const al=[];for(const a of d.allocs.filter(a=>a.on&&a.acc&&num(a.stake)>0)){const c=U(a.cid),ac=ACC(a.acc);
+      const v={betId:id,clientId:a.cid,agentIds:c.agentIds||[],accountId:a.acc,house:ac?.house||d.book,kind:d.kind,units:num(a.units),stake:num(a.stake),odds:d.kind==='system'?'':num(a.odds),line:a.line??'',result:'pending',status:'on',createdAt:now};
+      ops.push({op:'set',c:'allocs',id:id+'_'+a.cid,v});al.push(v)}
+    created.push({bet:{id,...bet},al})}
+  if(!await save(ops,drafts.length>1?`${drafts.length} apostas lançadas`:'Aposta lançada'))return;
+  drafts=[];if($('#q'))$('#q').value='';rDrafts();
+  for(const c of created)notify(msgNew(c.bet,c.al))}
+function msgNew(b,al){const out=[],t=betTitle(b),when=`${dBR(b.date)}${b.time?' '+b.time:''}`;
+  for(const a of al){const c=U(a.clientId);if(wants(c,'novas'))out.push({chat:c.tg.chat,text:`🎯 Nova aposta\n${t}\n${b.event?b.event+'\n':''}${b.kind==='system'?'':'Odd '+odd(a.odds)+' · '}${rs(a.stake)} na ${a.house}\nJogo: ${when}`})}
+  const byAg={};for(const a of al)for(const g of a.agentIds||[])(byAg[g]=byAg[g]||[]).push(a);
+  for(const g in byAg){const ag=U(g);if(wants(ag,'novas'))out.push({chat:ag.tg.chat,text:`🎯 Nova aposta\n${t}${b.kind==='system'?'':' @'+odd(b.odds)}\nJogo: ${when}\n`+byAg[g].map(a=>`• ${uname(a.clientId)}: ${rs(a.stake)} (${a.house})`).join('\n')})}
+  return out}
+function msgSettle(b,al){const out=[],t=betTitle(b),ic=b.result==='win'||b.result==='hw'?'✅':b.result==='loss'||b.result==='hl'?'❌':b.result==='done'?'🏁':'↩️';
+  for(const a of al){const c=U(a.clientId);if(wants(c,'encerradas')){const p=allocPL(a);out.push({chat:c.tg.chat,text:`${ic} ${RES[a.result]||RES[b.result]}\n${t}\nResultado: ${brl(p)} (${a.house})`})}}
+  const byAg={};for(const a of al)for(const g of a.agentIds||[])(byAg[g]=byAg[g]||[]).push(a);
+  for(const g in byAg){const ag=U(g);if(wants(ag,'encerradas')){const tot=byAg[g].reduce((s,a)=>s+allocPL(a),0);out.push({chat:ag.tg.chat,text:`${ic} ${RES[b.result]}\n${t}\nSeus clientes: ${brl(tot)}\n`+byAg[g].map(a=>`• ${uname(a.clientId)}: ${brl(allocPL(a))}`).join('\n')})}}
+  return out}
+
+/* ---- pendentes ---- */
+function rPend(){const el=$('#plist');if(!el)return;
+  const L=visBets().filter(b=>b.result==='pending'&&b.status!=='canceled').sort(byAsc);
+  let tot=0;for(const b of L)tot+=sumAl(liveAllocs(b.id).filter(a=>a.result==='pending')).st;
+  $('#psum').textContent=L.length?`${L.length} em aberto · ${rs(tot)} em jogo`:'';
+  if(!L.length){el.innerHTML='<div class="empty">Nenhuma aposta pendente.</div>';return}
+  let h='',last='';const late=b=>b.date<today()||(b.date===today()&&b.time&&b.time<nowHM());
+  for(const b of L){if(b.date!==last){last=b.date;const n=L.filter(x=>x.date===b.date);h+=`<div class="day"><span>${dayLabel(b.date)}</span><span>${n.length}</span></div>`}
+    const s=sumAl(liveAllocs(b.id)),mine=isC()?liveAllocs(b.id)[0]:null;
+    const meta=isC()&&mine?`${b.kind==='system'?'Sistema':'Odd '+odd(mine.odds)} · ${rs(mine.stake)} em jogo · ${esc(mine.house)}`:
+      `${esc(b.book)}${b.kind==='system'?'':' · odd '+odd(b.odds)} · ${s.n} cliente${s.n===1?'':'s'}${isG()?' seus':''} · ${rs(s.st)}`;
+    h+=`<div class="pc click" data-bet="${b.id}"><div class="pt">${esc(b.time||'--:--')}</div><div class="pm"><b>${esc(betTitle(b))}</b><span>${meta}</span><span>${b.event?esc(b.event)+' · ':''}lançada ${dtBR(b.at||b.createdAt)}${late(b)?' · <b class="late" style="display:inline;color:var(--pri)">em andamento</b>':''}</span></div>
+     ${isA()?`<div class="rbs">${b.kind==='system'?`<button class="btn sm pri" data-close="sys" data-id="${b.id}">Encerrar</button>`:[['win','✓','Green'],['hw','½✓','Meio green'],['void','↺','Devolvida'],['hl','½✗','Meio red'],['loss','✗','Red']].map(([r,s,t])=>`<button class="rb ${r}" data-r="${r}" data-id="${b.id}" title="${t}" aria-label="${t}">${s}</button>`).join('')}</div>`:''}</div>`}
+  el.innerHTML=h}
+document.addEventListener('click',e=>{const r=e.target.closest('[data-r]');if(r&&isA()){e.stopPropagation();settle(r.dataset.id,r.dataset.r);return}
+  const c=e.target.closest('[data-close="sys"]');if(c){e.stopPropagation();sysClose(c.dataset.id);return}
+  const p=e.target.closest('[data-bet]');if(p&&!e.target.closest('button,input,select,a'))betModal(p.dataset.bet)});
+const logE=txt=>({t:Date.now(),by:ME.id,txt});
+async function settle(id,r){const b=D.bets.find(x=>x.id===id);if(!b)return;const now=Date.now();
+  const al=liveAllocs(id),ops=[{op:'update',c:'bets',id,v:{result:r,settledAt:now,log:[...(b.log||[]),logE('Resultado: '+RES[r])]}}];
+  const prev=al.map(a=>({id:a.id,result:a.result,settledAt:a.settledAt||null}));
+  for(const a of al)if(!a.ovr)ops.push({op:'update',c:'allocs',id:a.id,v:{result:r,settledAt:now}});
+  const undo=()=>save([{op:'update',c:'bets',id,v:{result:b.result,settledAt:b.settledAt||null,log:b.log||[]}},...prev.map(p=>({op:'update',c:'allocs',id:p.id,v:{result:p.result,settledAt:p.settledAt}}))],'Desfeito');
+  if(await save(ops,`${RES[r]} · ${betTitle(b)}`,undo)){const nb={...b,result:r};notify(msgSettle(nb,liveAllocs(id).map(a=>a.ovr?a:{...a,result:r,settledAt:now})))}}
+function sysClose(id){const b=D.bets.find(x=>x.id===id);const al=liveAllocs(id);
+  openModal(`<div class="mh"><div><h2>Encerrar sistema</h2><p class="sub">${esc(betTitle(b))}</p></div><button class="btn ghost" data-close>Fechar</button></div>
+   <div class="row">${fld('Retorno por R$ 1 apostado (preenche todos)','<input id="mult" inputmode="decimal" placeholder="ex.: 1,85 ou 0">')}<button class="btn sm" id="apm" style="align-self:end">Aplicar</button></div>
+   <div class="scroll"><table class="stack"><thead><tr><th>Cliente</th><th>Casa</th><th class="n">Apostado</th><th>Retornou (R$)</th></tr></thead><tbody>${al.map(a=>`<tr><td>${esc(uname(a.clientId))}</td><td>${esc(a.house)}</td><td class="n">${rs(a.stake)}</td><td><input class="w" data-ret="${a.id}" data-st="${a.stake}" inputmode="decimal" value="${a.ret??''}"></td></tr>`).join('')}</tbody></table></div>
+   <div class="row" style="margin-top:12px"><button class="btn pri" id="sysok">Encerrar sistema</button></div>`);
+  $('#apm').onclick=()=>{const m=num($('#mult').value);$$('[data-ret]').forEach(x=>x.value=String(Math.round(num(x.dataset.st)*m*100)/100).replace('.',','))};
+  $('#sysok').onclick=async()=>{const ins=$$('[data-ret]');if(ins.some(x=>x.value.trim()==='')){toast('Preencha o retorno de todos (0 se não voltou nada)');return}
+    const now=Date.now(),ops=[{op:'update',c:'bets',id,v:{result:'done',settledAt:now,log:[...(b.log||[]),logE('Sistema encerrado')]}}];const upd=[];
+    for(const x of ins){const a=al.find(y=>y.id===x.dataset.ret);const v={ret:num(x.value),result:'done',settledAt:now};ops.push({op:'update',c:'allocs',id:a.id,v});upd.push({...a,...v})}
+    if(await save(ops,'Sistema encerrado')){closeModal();notify(msgSettle({...b,result:'done'},upd))}}}
+
+/* ---- detalhe da aposta ---- */
+function betModal(id){const b=D.bets.find(x=>x.id===id);if(!b)return;const al=allocsOf(id);const ed=isA();
+  const head=`<div class="mh"><div><h2>${esc(betTitle(b))}</h2><p class="sub">${tagRes(b.status==='canceled'?'canceled':b.result)} ${esc(b.sport)} · ${esc(b.book)}${b.kind==='system'?'':' · odd base '+odd(b.odds)} · jogo ${dBR(b.date)} ${esc(b.time)}</p>
+   <p class="hint">Lançada por ${esc(uname(b.by))} em ${dtBR(b.at||b.createdAt)}${b.at?' (horário do servidor)':''}${b.settledAt?' · encerrada em '+dtBR(b.settledAt):''}${b.cancelWhy?' · cancelada: '+esc(b.cancelWhy):''}</p></div><button class="btn ghost" data-close>Fechar</button></div>`;
+  let rows;
+  if(ed){const cl=D.users.filter(u=>u.role==='client').sort((a,c)=>a.name.localeCompare(c.name));
+    rows=cl.map(c=>{const a=al.find(x=>x.clientId===c.id);const accs=D.accounts.filter(x=>x.clientId===c.id&&(x.status!=='encerrada'||x.id===a?.accountId));if(!a&&!accs.length)return'';
+      return`<tr data-cid="${c.id}"><td><input type="checkbox" data-k="on" ${a&&allocOn(a)?'checked':''} style="width:20px;min-height:0" aria-label="Incluir"></td><td><b>${esc(c.name)}</b></td>
+       <td><select data-k="acc">${opt(accs.map(x=>[x.id,accName(x)]),a?.accountId)}</select></td><td><input class="w" data-k="stake" inputmode="decimal" value="${a?a.stake:stakeFor(FIN[c.id]?.banca||0,b.units||1,b.kind,b.sysN,S)}"></td>
+       ${b.kind==='system'?`<td><input class="w" data-k="ret" inputmode="decimal" value="${a?.ret??''}" placeholder="aberto"></td>`:`<td><input class="w" data-k="odds" inputmode="decimal" value="${a?a.odds:b.odds}"></td><td><input class="w" data-k="line" value="${esc(a?a.line:b.line)}"></td>
+       <td><select data-k="res">${opt([['','= aposta'],...Object.entries(RES).filter(([k])=>!['done','canceled'].includes(k))],a?.ovr?a.result:'')}</select></td>`}<td class="n">${a&&allocDone(a)?`<span class="${cls(allocPL(a))}">${brl(allocPL(a))}</span>`:''}</td></tr>`}).join('')}
+  else rows=al.map(a=>`<tr><td>${esc(uname(a.clientId))}</td><td>${esc(a.house)}</td><td class="n">${rs(a.stake)}</td><td class="n">${b.kind==='system'?(a.ret!=null&&a.ret!==''?rs(a.ret):'—'):odd(a.odds)+(a.line!==''&&a.line!=null&&String(a.line)!==String(b.line)?' · linha '+esc(a.line):'')}</td><td>${tagRes(allocOn(a)?a.result:'canceled')}</td><td class="n ${cls(allocPL(a))}">${allocDone(a)?brl(allocPL(a)):''}</td></tr>`).join('');
+  const th=ed?`<th></th><th>Cliente</th><th>Conta</th><th>R$</th>${b.kind==='system'?'<th>Retornou</th>':'<th>Odd</th><th>Linha</th><th>Resultado</th>'}<th class="n">Lucro</th>`:`<th>Cliente</th><th>Casa</th><th class="n">Valor</th><th class="n">${b.kind==='system'?'Retornou':'Odd'}</th><th>Status</th><th class="n">Lucro</th>`;
+  const form=ed?`<details><summary>Editar dados da aposta</summary><div class="grid" id="bf">${(b.kind==='system'?SF:DF).filter(f=>f[0]!=='units'||true).map(f=>bfield(f,b[f[0]],'')).join('')}</div></details>`:'';
+  openModal(head+form+`<h3 style="margin-top:12px">${ed?'Distribuição':'Valores'}</h3><div class="scroll"><table class="${ed?'':'stack'}" id="bat"><thead><tr>${th}</tr></thead><tbody>${rows||'<tr><td class="empty">—</td></tr>'}</tbody></table></div>
+   ${ed?`<div class="row" style="margin-top:12px"><button class="btn pri" id="bsave">Salvar alterações</button>${b.result!=='pending'&&b.status!=='canceled'?'<button class="btn" id="breop">Reabrir (voltar a pendente)</button>':''}${b.status!=='canceled'?'<button class="btn dng" id="bcan">Cancelar aposta</button>':''}</div>`:''}
+   <h3 style="margin-top:16px">Histórico de alterações</h3>${(b.log||[]).length?b.log.map(l=>`<div class="log">${dtBR(l.t)} · ${esc(uname(l.by))}: ${esc(l.txt)}</div>`).join(''):'<p class="hint">Nenhuma alteração depois do lançamento.</p>'}`);
+  if(!ed)return;
+  $('#bsave').onclick=async()=>{const now=Date.now(),ops=[],chg=[];const nb={};
+    $$('#bf [data-f]').forEach(x=>{const k=x.dataset.f;let v=x.value.trim();if(['odds','units','sysK','sysN'].includes(k))v=v===''?'':num(v);if(String(v)!==String(b[k]??'')){nb[k]=v;chg.push(k)}});
+    for(const tr of $$('#bat tr[data-cid]')){const cid=tr.dataset.cid,a=al.find(x=>x.clientId===cid),g=k=>tr.querySelector(`[data-k="${k}"]`);
+      const on=g('on').checked,acc=g('acc').value,stake=num(g('stake').value);
+      if(!a){if(!on||!acc)continue;const c=U(cid),ac=ACC(acc);const v={betId:id,clientId:cid,agentIds:c.agentIds||[],accountId:acc,house:ac?.house||b.book,kind:b.kind,units:b.units||1,stake,odds:b.kind==='system'?'':num(g('odds').value),line:b.kind==='system'?'':g('line').value,result:b.kind==='system'?'pending':(g('res').value||b.result),status:'on',createdAt:now};
+        if(v.result!=='pending')v.settledAt=b.settledAt||now;if(b.kind==='system'&&g('ret').value.trim()!==''){v.ret=num(g('ret').value);v.result='done';v.settledAt=now}
+        ops.push({op:'set',c:'allocs',id:id+'_'+cid,v});chg.push('+'+uname(cid));continue}
+      const v={};if(!on&&allocOn(a)){v.status='canceled';chg.push('−'+uname(cid))}else if(on&&!allocOn(a)){v.status='on';chg.push('+'+uname(cid))}
+      if(acc!==a.accountId){v.accountId=acc;v.house=ACC(acc)?.house||a.house}if(stake!==num(a.stake))v.stake=stake;
+      if(b.kind==='system'){const r=g('ret').value.trim();if(r===''&&a.ret!=null&&a.ret!==''){v.ret=null;v.result='pending'}else if(r!==''&&num(r)!==num(a.ret)){v.ret=num(r);v.result='done';v.settledAt=a.settledAt||now}}
+      else{const o=num(g('odds').value),l=g('line').value,rr=g('res').value;if(o!==num(a.odds))v.odds=o;if(String(l)!==String(a.line??''))v.line=l;
+        if(rr&&(!a.ovr||rr!==a.result)){v.ovr=true;v.result=rr;v.settledAt=rr==='pending'?null:(a.settledAt||now)}else if(!rr&&a.ovr){v.ovr=false;v.result=b.result;v.settledAt=b.result==='pending'?null:(b.settledAt||now)}}
+      if(Object.keys(v).length){ops.push({op:'update',c:'allocs',id:a.id,v});if(!chg.includes(uname(cid)))chg.push(uname(cid))}}
+    if(!ops.length&&!chg.length){closeModal();return}
+    ops.unshift({op:'update',c:'bets',id,v:{...nb,log:[...(b.log||[]),logE('Editou: '+chg.join(', '))]}});
+    if(await save(ops,'Aposta atualizada'))closeModal()};
+  $('#breop')?.addEventListener('click',async()=>{const ops=[{op:'update',c:'bets',id,v:{result:'pending',settledAt:null,log:[...(b.log||[]),logE('Reaberta')]}}];
+    for(const a of al)ops.push({op:'update',c:'allocs',id:a.id,v:{result:'pending',settledAt:null,ovr:false,...(b.kind==='system'?{ret:null}:{})}});if(await save(ops,'Aposta reaberta'))closeModal()});
+  $('#bcan')?.addEventListener('click',async()=>{const why=prompt('Motivo do cancelamento (fica visível para todos):');if(why===null)return;
+    const ops=[{op:'update',c:'bets',id,v:{status:'canceled',cancelWhy:why,log:[...(b.log||[]),logE('Cancelou: '+why)]}}];for(const a of al)ops.push({op:'update',c:'allocs',id:a.id,v:{status:'canceled'}});
+    if(await save(ops,'Aposta cancelada'))closeModal()})}
+
+/* ---- histórico ---- */
+let HF={per:'m',q:'',sport:''};
+function perOpts(){const cur=today().slice(0,7);const ms=[...new Set(visBets().map(b=>(b.date||'').slice(0,7)).filter(x=>/^\d{4}-\d\d$/.test(x)&&x<cur))].sort().reverse();
+  return[['m','Este mês'],...ms.map(x=>['M:'+x,mName(x)]),['7','Últimos 7 dias'],['30','Últimos 30 dias'],['y','Este ano'],['all','Todo o período']]}
+function inPer(d,p){if(p==='all')return true;if(p.startsWith('M:'))return(d||'').slice(0,7)===p.slice(2);const t=today();const from=p==='m'?t.slice(0,8)+'01':p==='y'?t.slice(0,5)+'01-01':addDays(t,-(+p)+1);return(d||'')>=from}
+function vHist(){const m=$('#main');
+  m.innerHTML=`<h1>Histórico</h1><p class="sub">${isC()?'Todas as apostas feitas com o seu dinheiro.':isG()?'Apostas dos seus clientes.':'Todas as apostas lançadas.'}</p>
+   <div class="filters" style="margin-top:14px"><input id="hq" placeholder="Buscar jogador, time, casa…" value="${esc(HF.q)}"><select id="hp">${opt(perOpts(),HF.per)}</select><select id="hs">${opt([['','Todos esportes'],...SPORTS.map(s=>[s,s])],HF.sport)}</select></div><div id="hk"></div><div id="hl"></div>`;
+  $('#hq').oninput=e=>{HF.q=e.target.value;rHist()};$('#hp').onchange=e=>{HF.per=e.target.value;rHist()};$('#hs').onchange=e=>{HF.sport=e.target.value;rHist()};rHist()}
+function rHist(){const q=nz(HF.q);
+  const L=visBets().filter(b=>(b.result!=='pending'||b.status==='canceled')&&inPer(b.date,HF.per)&&(!HF.sport||b.sport===HF.sport)&&(!q||nz([betTitle(b),b.event,b.player,b.opp,b.book].join(' ')).includes(q))).sort(byDesc);
+  let st=0,pl=0,g=0,r=0,u=0,nS=0;for(const b of L){if(b.status==='canceled')continue;const s=sumAl(liveAllocs(b.id));st+=s.st;pl+=s.pl;if(b.result==='win'||b.result==='hw')g++;if(b.result==='loss'||b.result==='hl')r++;if(b.kind!=='system'){u+=unitPL(b);nS++}}
+  $('#hk').innerHTML=`<div class="kp"><div class="big"><span>Lucro ${isC()?'seu ':''}no período</span><b class="${cls(pl)}">${brl(pl)}</b><span>ROI ${pc(st?pl/st:NaN)} sobre ${rs(st)} apostados</span></div>
+   <div><span>Apostas</span><b>${L.length}</b><span>${g} G · ${r} R</span></div><div><span>Resultado em unidades</span><b class="${cls(u)}">${fu(u)}</b><span>apostas simples</span></div></div>`;
+  $('#hl').innerHTML=L.length?`<div class="scroll"><table class="stack"><thead><tr><th>Jogo</th><th>Aposta</th><th>Casa</th><th class="n">Odd</th><th>Resultado</th><th class="n">${isC()?'Valor':'Apostado'}</th><th class="n">Lucro</th></tr></thead><tbody>${L.map(b=>{const s=sumAl(liveAllocs(b.id));
+    return`<tr class="click" data-bet="${b.id}"><td>${dBR(b.date)} ${esc(b.time)}</td><td><b>${esc(betTitle(b))}</b>${b.event?`<div class="hint">${esc(b.event)}</div>`:''}</td><td>${esc(b.book)}</td><td class="n">${b.kind==='system'?'—':odd(isC()?liveAllocs(b.id)[0]?.odds:b.odds)}</td><td>${tagRes(b.status==='canceled'?'canceled':b.result)}</td><td class="n">${rs(s.st)}</td><td class="n ${cls(s.pl)}">${b.status==='canceled'?'—':brl(s.pl)}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nada neste período.</div>'}
+
+/* ================= CLIENTES ================= */
+const kpi=(lab,v,sub,c,big)=>`<div${big?' class="big"':''}><span>${lab}</span><b class="${c||''}">${v}</b>${sub?`<span>${sub}</span>`:''}</div>`;
+function finKPIs(f,full){return`<div class="kp">${kpi('Banca atual',rs(f.banca),'contas abertas + caixa','',true)}${kpi('Investido',rs(f.investido),'aportes − devoluções')}
+  ${kpi('Resultado',brl(f.resultado),f.investido?pc(f.resultado/f.investido)+' sobre o investido':'',cls(f.resultado))}${kpi('Em jogo',rs(f.emJogo),'apostas pendentes')}
+  ${full?kpi('Saldo livre nas casas',rs(f.saldoContas))+kpi('Caixa com o agente',rs(f.caixa),'fora das casas',f.caixa<-0.004?'neg':'')+kpi('Lucro sacado',rs(f.lucroReal),'lucro realizado em saques')+kpi('Comissões descontadas',rs(f.comTot))+kpi('Prejuízo a recuperar',rs(f.carry),'contas encerradas + custos',f.carry>0.004?'neg':''):''}</div>`}
+function vClientes(){const L=clients();const F=L.map(c=>FIN[c.id]).filter(Boolean);const t=k=>F.reduce((s,f)=>s+f[k],0);
+  $('#main').innerHTML=`<div class="sec" style="margin-top:0"><h1>Clientes</h1>${isA()?'<a class="btn sm" href="#equipe">+ Cadastrar cliente</a>':''}</div>
+   <p class="sub">${isG()?'Sua carteira.':'Todos os clientes da mesa.'}</p>
+   <div class="kp" style="margin-top:14px">${kpi('Banca total',rs(t('banca')),L.length+' cliente'+(L.length===1?'':'s'),'',true)}${kpi('Investido',rs(t('investido')))}${kpi('Resultado',brl(t('resultado')),'',cls(t('resultado')))}${kpi('Em jogo',rs(t('emJogo')))}${kpi('Prejuízo a recuperar',rs(t('carry')),'',t('carry')>0.004?'neg':'')}</div>
+   <input id="cq" placeholder="Buscar cliente…" style="margin-bottom:12px"><div class="lc" id="cl"></div>`;
+  const draw=()=>{const q=nz($('#cq').value);$('#cl').innerHTML=L.filter(c=>!q||nz(c.name+' '+c.username).includes(q)).map(c=>{const f=FIN[c.id];const n=Object.values(f.acc).filter(a=>a.status!=='encerrada').length;
+    return`<a class="cc" href="#cliente/${c.id}"><b>${esc(c.name)}</b>${c.active===false?' <span class="tag t-void">inativo</span>':''}<div class="hint">${(c.agentIds||[]).map(uname).join(', ')||'sem agente'}</div>
+     <div class="l">Banca<em>${rs(f.banca)}</em></div><div class="l">Resultado<em class="${cls(f.resultado)}">${brl(f.resultado)}</em></div><div class="l">Em jogo<em>${rs(f.emJogo)}</em></div><div class="l">Contas abertas<em>${n}</em></div>${f.carry>0.004?`<div class="l">A recuperar<em class="neg">${rs(f.carry)}</em></div>`:''}</a>`}).join('')||'<div class="empty">Nenhum cliente.</div>'};
+  $('#cq').oninput=draw;draw()}
+function vCliente(cid){const c=U(cid);if(!c||(!isA()&&!(c.agentIds||[]).includes(ME.id))){location.hash='#clientes';return}
+  const f=FIN[cid];
+  $('#main').innerHTML=`<p><a href="#clientes" class="hint">← Clientes</a></p><h1>${esc(c.name)}</h1><p class="sub">${c.phone?esc(c.phone)+' · ':''}Agente${(c.agentIds||[]).length>1?'s':''}: ${(c.agentIds||[]).map(uname).join(', ')||'—'} · Telegram ${c.tg?.chat?'conectado':'não conectado'}</p>
+   <div class="bar">${[['aporte','+ Aporte'],['deposito','+ Depósito'],['saque','+ Saque'],['custo','+ Custo'],['retirada','+ Devolução'],['ajuste','+ Ajuste']].map(([k,n])=>`<button class="btn sm" data-led="${k}">${n}</button>`).join('')}<button class="btn sm pri" id="nacc">+ Conta</button></div>
+   ${finKPIs(f,true)}
+   <div class="sec"><h2>Contas</h2></div>${accTable(Object.values(f.acc).map(a=>ACC(a.id)).filter(Boolean),false)}
+   <div class="sec"><h2>Extrato</h2><span class="hint">mais recente primeiro</span></div>${extratoTable(cid,true)}
+   <div class="sec"><h2>Apostas</h2></div>${allocTableC(cid)}`;
+  $$('[data-led]').forEach(b=>b.onclick=()=>ledModal(cid,b.dataset.led));$('#nacc').onclick=()=>accModal(cid)}
+function accTable(accs,showClient){if(!accs.length)return'<div class="empty">Nenhuma conta.</div>';
+  return`<div class="scroll"><table class="stack"><thead><tr>${showClient?'<th>Cliente</th>':''}<th>Casa</th><th>Titular</th><th>Aparelho / chip</th><th>Status</th><th class="n">Depositado</th><th class="n">Sacado</th><th class="n">Resultado</th><th class="n">Em jogo</th><th class="n">Saldo livre</th></tr></thead><tbody>${
+   accs.sort((a,b)=>(a.status==='encerrada')-(b.status==='encerrada')||a.house.localeCompare(b.house)).map(a=>{const x=FIN[a.clientId]?.acc[a.id]||{},p=PRIV(a.id),ph=D.phones.find(z=>z.id===p.phoneId),ch=D.chips.find(z=>z.id===p.chipId);
+    return`<tr class="click" data-acc="${a.id}">${showClient?`<td>${esc(uname(a.clientId))}</td>`:''}<td><b>${esc(accName(a))}</b></td><td>${esc(p.owner||'—')}</td><td>${esc([ph?.nick,ch?.number].filter(Boolean).join(' · ')||'—')}</td>
+     <td>${a.status==='encerrada'?`<span class="tag t-void">encerrada${a.closeWhy?' · '+esc(a.closeWhy):''}</span>`:a.limited?'<span class="tag t-warn">limitada</span>':'<span class="tag t-ok">ativa</span>'}</td>
+     <td class="n">${rs(x.dep)}</td><td class="n">${rs(x.saq)}</td><td class="n ${cls(x.res)}">${brl(x.res)}</td><td class="n">${rs(x.emJogo)}</td><td class="n"><b>${a.status==='encerrada'?'—':rs(x.saldo)}</b></td></tr>`}).join('')}</tbody></table></div>`}
+document.addEventListener('click',e=>{const r=e.target.closest('[data-acc]');if(r&&isStaff()){const a=ACC(r.dataset.acc);if(a)accModal(a.clientId,a.id)}});
+function extratoRows(cid){const f=FIN[cid];const rows=[];
+  for(const l of D.ledger.filter(x=>x.clientId===cid))rows.push({t:ledT(l),l,txt:LT[l.type]+(l.accountId?' · '+accName(ACC(l.accountId)):'')+(l.costKind?' · '+l.costKind:''),v:['retirada','deposito','custo'].includes(l.type)?-num(l.amount):num(l.amount),note:l.note,by:l.by,void:l.void});
+  for(const c of f.com)rows.push({t:c.t+1e-3,txt:`Divisão de lucro · ${accName(ACC(c.acc))}`,v:-(c.base-c.cli),note:`Lucro no saque ${rs(c.lucro)}${c.rec>0.004?`, ${rs(c.rec)} recuperou prejuízo`:''}; ${rs(c.base)} dividido: ${rs(c.cli)} seu, ${rs(c.base-c.cli)} comissão`});
+  for(const e of f.evs.filter(e=>e.k==='perda'))rows.push({t:e.t,txt:`Prejuízo da conta encerrada · ${accName(ACC(e.acc))}`,v:null,info:rs(e.v),note:'Capital que não voltou; será recuperado antes de nova comissão'});
+  return rows.sort((a,b)=>b.t-a.t)}
+function extratoTable(cid,staff){const rows=extratoRows(cid);if(!rows.length)return'<div class="empty">Sem movimentações.</div>';
+  return`<div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Movimento</th><th class="n">Valor</th><th>Detalhe</th>${staff?'<th></th>':''}</tr></thead><tbody>${rows.map(r=>`<tr${r.void?' class="void"':''}><td>${dtBR(r.t)}</td><td><b>${esc(r.txt)}</b>${r.void?` <span class="tag t-void">estornado</span>`:''}</td>
+   <td class="n ${r.v==null?'neg':''}">${r.v==null?r.info:(r.l&&['deposito','saque'].includes(r.l.type)?'':sg(r.v))+rs(r.v)}</td><td class="hint">${esc(r.note||'')}${r.by&&staff?`${r.note?" · ":""}por ${esc(uname(r.by))}`:''}${r.void&&r.l.voidWhy?` · estorno: ${esc(r.l.voidWhy)}`:''}</td>
+   ${staff?`<td>${r.l&&!r.void?`<button class="btn ghost sm" data-void="${r.l.id}">Estornar</button>`:''}</td>`:''}</tr>`).join('')}</tbody></table></div>
+   <p class="hint">Depósitos e saques movem dinheiro entre o caixa e as casas. A divisão de lucro acontece só quando um saque tem lucro novo.</p>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-void]');if(!b||!isStaff())return;const l=D.ledger.find(x=>x.id===b.dataset.void);if(!l)return;
+  const why=prompt(`Estornar "${LT[l.type]} ${rs(l.amount)}"? Escreva o motivo (fica visível):`);if(why===null)return;
+  await save([{op:'update',c:'ledger',id:l.id,v:{void:true,voidWhy:why,voidBy:ME.id,voidAt:Date.now()}}],'Lançamento estornado')});
+function allocTableC(cid){const L=D.allocs.filter(a=>a.clientId===cid).map(a=>({a,b:D.bets.find(x=>x.id===a.betId)})).filter(x=>x.b).sort((x,y)=>byDesc(x.b,y.b)).slice(0,60);
+  if(!L.length)return'<div class="empty">Nenhuma aposta ainda.</div>';
+  return`<div class="scroll"><table class="stack"><thead><tr><th>Jogo</th><th>Aposta</th><th>Conta</th><th class="n">Valor</th><th class="n">Odd</th><th>Status</th><th class="n">Lucro</th></tr></thead><tbody>${L.map(({a,b})=>`<tr class="click" data-bet="${b.id}"><td>${dBR(b.date)} ${esc(b.time)}</td><td><b>${esc(betTitle(b))}</b></td><td>${esc(accName(ACC(a.accountId))||a.house)}</td><td class="n">${rs(a.stake)}</td><td class="n">${b.kind==='system'?'—':odd(a.odds)}</td><td>${tagRes(allocOn(a)?a.result:'canceled')}</td><td class="n ${cls(allocPL(a))}">${allocDone(a)?brl(allocPL(a)):''}</td></tr>`).join('')}</tbody></table></div>`}
+
+/* ---- lançamento no extrato ---- */
+function ledModal(cid,type,accId){const c=U(cid);const accs=D.accounts.filter(a=>a.clientId===cid&&(a.status!=='encerrada'||type==='saque'||type==='ajuste'));
+  const myPh=D.phones.filter(p=>isA()||p.agentId===ME.id),myCh=D.chips.filter(p=>isA()||p.agentId===ME.id);
+  openModal(`<div class="mh"><div><h2>Novo lançamento</h2><p class="sub">${esc(c.name)}</p></div><button class="btn ghost" data-close>Fechar</button></div>
+   <form id="lf" class="grid">${fld('Tipo',`<select name="type">${opt(Object.entries(LT),type)}</select>`)}
+    ${fld('Conta',`<select name="acc">${opt([['','—'],...accs.map(a=>[a.id,accName(a)+(a.status==='encerrada'?' (encerrada)':'')])],accId||'')}</select>`)}
+    ${fld('Valor (R$)',inp('amount','','num','required'))}${fld('Data',inp('date',today(),'date'))}${fld('Hora',inp('time',nowHM(),'time'))}
+    ${fld('Tipo de custo',`<select name="costKind">${opt(COSTK,'Chip')}</select>`)}${fld('Aparelho / chip (opcional)',`<select name="ref">${opt([['',' —'],...myPh.map(p=>['p:'+p.id,'Aparelho '+(p.nick||p.model)]),...myCh.map(p=>['c:'+p.id,'Chip '+p.number])],'')}</select>`)}
+    ${fld('Observação',inp('note',''),1)}<p class="hint wide" id="lhelp"></p>
+    <div class="row wide"><button class="btn pri">Salvar</button></div></form>`);
+  const f=$('#lf');const sync=()=>{const t=val(f,'type');f.querySelector('[name=acc]').closest('label').hidden=!['deposito','saque','ajuste'].includes(t);
+    f.querySelector('[name=costKind]').closest('label').hidden=f.querySelector('[name=ref]').closest('label').hidden=t!=='custo';
+    $('#lhelp').textContent={aporte:'Dinheiro que o cliente entregou para investir.',retirada:'Dinheiro devolvido ao cliente (sai da banca dele).',deposito:'Dinheiro do caixa que entrou na conta da casa.',saque:'Dinheiro que saiu da casa. Se tiver lucro novo, a divisão é calculada sozinha.',custo:'Despesa paga com o dinheiro do cliente (celular, chip…). Entra como prejuízo a recuperar antes da próxima comissão.',ajuste:'Corrige o saldo da conta (bônus, diferença de conferência). Use negativo para diminuir.'}[t]};
+  f.querySelector('[name=type]').onchange=sync;sync();
+  f.onsubmit=async e=>{e.preventDefault();const t=val(f,'type'),amt=num(val(f,'amount')),acc=val(f,'acc');
+    if(!amt||(t!=='ajuste'&&amt<0)){toast('Informe um valor válido');return}if(['deposito','saque','ajuste'].includes(t)&&!acc){toast('Escolha a conta');return}
+    const ref=val(f,'ref');const v={clientId:cid,agentIds:c.agentIds||[],type:t,amount:amt,accountId:['deposito','saque','ajuste'].includes(t)?acc:'',date:val(f,'date')||today(),time:val(f,'time'),note:val(f,'note'),
+      costKind:t==='custo'?val(f,'costKind'):'',phoneId:t==='custo'&&ref.startsWith('p:')?ref.slice(2):'',chipId:t==='custo'&&ref.startsWith('c:')?ref.slice(2):'',by:ME.id,createdAt:Date.now()};
+    const id=nid('l');if(await save([{op:'set',c:'ledger',id,v}],LT[t]+' registrado')){closeModal();
+      if(wants(c,'extrato'))notify([{chat:c.tg.chat,text:`💰 ${LT[t]}: ${rs(amt)}${v.accountId?'\nConta: '+ACC(acc)?.house:''}${v.note?'\n'+v.note:''}\nRegistrado por ${ME.name}`}])}}}
+
+/* ---- contas ---- */
+function accModal(cid,id){const c=U(cid),a=id?ACC(id):null,p=id?PRIV(id):{};const ags=c.agentIds||[];
+  const phs=D.phones.filter(x=>isA()||ags.includes(x.agentId)),chs=D.chips.filter(x=>isA()||ags.includes(x.agentId));const x=a?FIN[cid]?.acc[a.id]:null;
+  openModal(`<div class="mh"><div><h2>${a?'Conta '+esc(accName(a)):'Nova conta'}</h2><p class="sub">Cliente: ${esc(c.name)}</p></div><button class="btn ghost" data-close>Fechar</button></div>
+   ${a&&x?`<div class="kp">${kpi('Saldo livre',rs(x.saldo))}${kpi('Em jogo',rs(x.emJogo))}${kpi('Resultado',brl(x.res),'',cls(x.res))}${kpi('Capital ainda dentro',rs(x.cap))}</div>`:''}
+   <form id="af" class="grid">${fld('Casa',`<input name="house" list="dlh" value="${esc(a?.house||S.book||'')}" required><datalist id="dlh">${S.books.map(b=>`<option value="${esc(b)}">`).join('')}</datalist>`)}
+    ${fld('Apelido (ex.: conta 2)',inp('nick',a?.nick))}${fld('Titular da conta',inp('owner',p.owner))}${fld('Login na casa (sem senha)',inp('login',p.login))}
+    ${fld('Aparelho',`<select name="phoneId">${opt([['','—'],...phs.map(z=>[z.id,(z.nick||z.model)+(z.agentId!==ME.id&&!isA()?' ('+uname(z.agentId)+')':'')])],p.phoneId||'')}</select>`)}
+    ${fld('Chip',`<select name="chipId">${opt([['','—'],...chs.map(z=>[z.id,z.number+(z.carrier?' · '+z.carrier:'')])],p.chipId||'')}</select>`)}
+    <label class="c wide"><input type="checkbox" name="limited" ${a?.limited?'checked':''}> Conta limitada (continua aberta)</label>
+    ${fld('Observações',inp('notes',p.notes),1)}
+    <div class="row wide"><button class="btn pri">Salvar</button>${a?`${a.status!=='encerrada'?'<button type="button" class="btn sm" id="adep">Depositar</button><button type="button" class="btn sm" id="asaq">Sacar</button><button type="button" class="btn dng" id="aclose">Encerrar conta</button>':'<button type="button" class="btn" id="areop">Reabrir conta</button>'}`:''}</div></form>
+   <p class="hint">O cliente vê só a casa e o saldo das contas abertas. Titular, login, aparelho e chip ficam visíveis apenas para agentes e administradores.</p>`);
+  const f=$('#af');
+  f.onsubmit=async e=>{e.preventDefault();const aid=id||nid('a');const pub={clientId:cid,agentIds:ags,house:val(f,'house'),nick:val(f,'nick'),limited:val(f,'limited')};
+    const pr={clientId:cid,agentIds:ags,owner:val(f,'owner'),login:val(f,'login'),phoneId:val(f,'phoneId'),chipId:val(f,'chipId'),notes:val(f,'notes')};
+    if(!pub.house){toast('Informe a casa');return}
+    const ops=[{op:a?'update':'set',c:'accounts',id:aid,v:a?pub:{...pub,status:'ativa',createdAt:Date.now(),by:ME.id}},{op:'set',c:'accpriv',id:aid,v:pr}];
+    if(!S.books.some(b=>sameHouse(b,pub.house))&&isA())ops.push({op:'set',c:'meta',id:'settings',v:{books:[...S.books,pub.house]},merge:true});
+    if(await save(ops,a?'Conta atualizada':'Conta criada'))closeModal()};
+  $('#adep')?.addEventListener('click',()=>ledModal(cid,'deposito',id));$('#asaq')?.addEventListener('click',()=>ledModal(cid,'saque',id));
+  $('#areop')?.addEventListener('click',async()=>{if(await save([{op:'update',c:'accounts',id,v:{status:'ativa',closedAt:null,closeWhy:''}}],'Conta reaberta'))closeModal()});
+  $('#aclose')?.addEventListener('click',()=>{const pend=x?.nPend||0;
+    openModal(`<div class="mh"><h2>Encerrar ${esc(accName(a))}</h2><button class="btn ghost" data-close>Fechar</button></div>
+     ${pend?`<div class="alert">Esta conta tem ${pend} aposta${pend>1?'s':''} pendente${pend>1?'s':''}. Se encerrar agora, elas continuam valendo quando forem resolvidas.</div>`:''}
+     <p>Antes de encerrar, registre o último saque (se houver). Capital que ainda não voltou desta conta: <b>${rs(x?.cap||0)}</b>. Esse valor entra como <b>prejuízo a recuperar</b> do cliente.</p>
+     <p class="hint">Se depois a casa liberar o dinheiro, registre o saque normalmente: ele recupera o prejuízo.</p>
+     <form id="cf" class="grid">${fld('Motivo',`<select name="why">${opt(['Limitada','Bloqueada','Outro'],'Limitada')}</select>`)}${fld('Data',inp('date',today(),'date'))}<div class="row wide"><button class="btn dng">Encerrar conta</button></div></form>`);
+    $('#cf').onsubmit=async e=>{e.preventDefault();const cf=$('#cf');const dt=Date.parse(val(cf,'date')+'T'+nowHM());
+      if(await save([{op:'update',c:'accounts',id,v:{status:'encerrada',closedAt:isFinite(dt)?dt:Date.now(),closeWhy:val(cf,'why'),closedBy:ME.id}}],'Conta encerrada'))closeModal()}})}
+let CF={st:'open',q:''};
+function vContas(){const all=D.accounts.filter(a=>isA()||(a.agentIds||[]).includes(ME.id));
+  $('#main').innerHTML=`<h1>Contas</h1><p class="sub">Todas as contas nas casas${isG()?' dos seus clientes':''}. Toque numa conta para editar, depositar, sacar ou encerrar.</p>
+   <div class="filters" style="margin-top:14px"><input id="aq" placeholder="Buscar cliente, casa, titular…" value="${esc(CF.q)}"><select id="as">${opt([['open','Abertas'],['lim','Limitadas'],['closed','Encerradas'],['all','Todas']],CF.st)}</select><select id="ac"><option value="">+ Nova conta para…</option>${opt(clients().map(c=>[c.id,c.name]),'')}</select></div><div id="asum"></div><div id="al"></div>`;
+  const draw=()=>{const q=nz(CF.q);const L=all.filter(a=>(CF.st==='all'||(CF.st==='open'&&a.status!=='encerrada')||(CF.st==='lim'&&a.limited&&a.status!=='encerrada')||(CF.st==='closed'&&a.status==='encerrada'))&&(!q||nz([uname(a.clientId),a.house,a.nick,PRIV(a.id).owner].join(' ')).includes(q)));
+    const byH={};for(const a of L.filter(a=>a.status!=='encerrada')){const x=FIN[a.clientId]?.acc[a.id];if(!x)continue;const h=byH[a.house]=byH[a.house]||{n:0,s:0,j:0};h.n++;h.s+=x.saldo;h.j+=x.emJogo}
+    $('#asum').innerHTML=Object.keys(byH).length?`<div class="kp">${Object.entries(byH).map(([h,v])=>kpi(esc(h),rs(v.s),`${v.n} conta${v.n>1?'s':''} · ${rs(v.j)} em jogo`)).join('')}</div>`:'';
+    $('#al').innerHTML=accTable(L,true)};
+  $('#aq').oninput=e=>{CF.q=e.target.value;draw()};$('#as').onchange=e=>{CF.st=e.target.value;draw()};$('#ac').onchange=e=>{if(e.target.value)accModal(e.target.value);e.target.value=''};draw()}
+
+/* ---- aparelhos e chips ---- */
+function vAparelhos(){const mine=x=>isA()||x.agentId===ME.id;const P=D.phones.filter(mine),C=D.chips.filter(mine);
+  const accOf=(k,id)=>D.accpriv.filter(p=>p[k]===id).map(p=>ACC(p.id)).filter(a=>a&&a.status!=='encerrada');
+  $('#main').innerHTML=`<h1>Aparelhos e chips</h1><p class="sub">Organize qual celular e qual chip está em cada conta.</p>
+   <div class="sec"><h2>Celulares</h2><button class="btn sm pri" id="np">+ Celular</button></div>
+   ${P.length?`<div class="scroll"><table class="stack"><thead><tr><th>Apelido</th><th>Modelo</th><th>Status</th><th>Chips</th><th>Contas abertas</th><th>Obs.</th></tr></thead><tbody>${P.map(p=>{const a=accOf('phoneId',p.id);return`<tr class="click" data-ph="${p.id}"><td><b>${esc(p.nick||'—')}</b></td><td>${esc(p.model)}</td><td><span class="tag ${p.status==='Em uso'?'t-ok':'t-void'}">${esc(p.status||'—')}</span></td><td>${C.filter(c=>c.phoneId===p.id).map(c=>esc(c.number)).join(', ')||'—'}</td><td>${a.map(x=>esc(uname(x.clientId)+' · '+accName(x))).join('<br>')||'—'}</td><td class="hint">${esc(p.notes||'')}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nenhum celular cadastrado.</div>'}
+   <div class="sec"><h2>Chips</h2><button class="btn sm pri" id="nc">+ Chip</button></div>
+   ${C.length?`<div class="scroll"><table class="stack"><thead><tr><th>Número</th><th>Operadora</th><th>Celular</th><th>Status</th><th>Contas abertas</th><th>Obs.</th></tr></thead><tbody>${C.map(c=>{const a=accOf('chipId',c.id);return`<tr class="click" data-ch="${c.id}"><td><b>${esc(c.number)}</b></td><td>${esc(c.carrier)}</td><td>${esc(D.phones.find(p=>p.id===c.phoneId)?.nick||'—')}</td><td><span class="tag ${c.status==='Em uso'?'t-ok':'t-void'}">${esc(c.status||'—')}</span></td><td>${a.map(x=>esc(uname(x.clientId)+' · '+accName(x))).join('<br>')||'—'}</td><td class="hint">${esc(c.notes||'')}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nenhum chip cadastrado.</div>'}
+   <p class="hint">Gastos com celular e chip entram no extrato do cliente pelo botão "+ Custo".</p>`;
+  $('#np').onclick=()=>devModal('phones');$('#nc').onclick=()=>devModal('chips');
+  $$('[data-ph]').forEach(r=>r.onclick=()=>devModal('phones',r.dataset.ph));$$('[data-ch]').forEach(r=>r.onclick=()=>devModal('chips',r.dataset.ch))}
+function devModal(col,id){const d=id?D[col].find(x=>x.id===id):{};const ph=col==='phones';const ST=['Em uso','Livre','Com defeito','Descartado'];
+  openModal(`<div class="mh"><h2>${id?'Editar':'Novo'} ${ph?'celular':'chip'}</h2><button class="btn ghost" data-close>Fechar</button></div><form id="df" class="grid">
+   ${ph?fld('Apelido (ex.: Cel 03)',inp('nick',d.nick,'text','required'))+fld('Modelo',inp('model',d.model))+fld('IMEI (opcional)',inp('imei',d.imei)):fld('Número',inp('number',d.number,'tel','required'))+fld('Operadora',inp('carrier',d.carrier))+fld('Celular',`<select name="phoneId">${opt([['','—'],...D.phones.filter(p=>isA()||p.agentId===ME.id).map(p=>[p.id,p.nick||p.model])],d.phoneId||'')}</select>`)}
+   ${fld('Status',`<select name="status">${opt(ST,d.status||'Em uso')}</select>`)}${fld('Observações',inp('notes',d.notes),1)}
+   <div class="row wide"><button class="btn pri">Salvar</button>${id?'<button type="button" class="btn dng" id="ddel">Excluir</button>':''}</div></form>`);
+  const f=$('#df');f.onsubmit=async e=>{e.preventDefault();const v=ph?{nick:val(f,'nick'),model:val(f,'model'),imei:val(f,'imei')}:{number:val(f,'number'),carrier:val(f,'carrier'),phoneId:val(f,'phoneId')};
+    Object.assign(v,{status:val(f,'status'),notes:val(f,'notes')});if(!id){v.agentId=ME.id;v.createdAt=Date.now()}
+    if(await save([{op:id?'update':'set',c:col,id:id||nid(ph?'p':'c'),v}],'Salvo'))closeModal()};
+  $('#ddel')?.addEventListener('click',async()=>{if(!confirm('Excluir? As contas ligadas a ele ficam sem aparelho/chip.'))return;if(await save([{op:'del',c:col,id}],'Excluído'))closeModal()})}
+
+/* ---- comissões ---- */
+let CMP='m';
+function vComissoes(){const evs=[];for(const c of clients())for(const e of FIN[c.id].com)evs.push(e);evs.sort((a,b)=>b.t-a.t);
+  const months=[...new Set(evs.map(e=>msDay(e.t).slice(0,7)))].filter(x=>x<today().slice(0,7)).sort().reverse();
+  $('#main').innerHTML=`<h1>Comissões</h1><p class="sub">Calculadas a cada saque com lucro novo: 50% do cliente; o resto dividido em três (cada sócio 1/3, agentes do cliente 1/3).</p>
+   <div class="filters" style="margin-top:14px;grid-template-columns:1fr"><select id="cp">${opt([['m','Este mês'],...months.map(x=>['M:'+x,mName(x)]),['all','Todo o período']],CMP)}</select></div><div id="ck"></div><div id="ct"></div>`;
+  const draw=()=>{const L=evs.filter(e=>inPer(msDay(e.t),CMP));const tot={};let lucro=0,base=0,cli=0;for(const e of L){lucro+=e.lucro;base+=e.base;cli+=e.cli;for(const k in e.parts)tot[k]=(tot[k]||0)+e.parts[k]}
+    const ids=Object.keys(tot).filter(k=>isA()||k===ME.id).sort((a,b)=>(U(a)?.role==='admin'?0:1)-(U(b)?.role==='admin'?0:1));
+    $('#ck').innerHTML=`<div class="kp">${isA()?kpi('Lucro sacado',rs(lucro),`${rs(base)} gerou comissão`)+kpi('Parte dos clientes',rs(cli+lucro-base)):''}${ids.map(k=>kpi(isA()?esc(uname(k)):'Sua comissão',rs(tot[k]),isA()?(U(k)?.role==='admin'?'sócio':'agente'):'',''+'',k===ME.id&&isG())).join('')||kpi('Comissões','R$ 0,00','nenhum saque com lucro')}</div>`;
+    const cols=isA()?[...new Set(L.flatMap(e=>Object.keys(e.parts)))].sort((a,b)=>(U(a)?.role==='admin'?0:1)-(U(b)?.role==='admin'?0:1)):[ME.id];
+    $('#ct').innerHTML=L.length?`<div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Cliente</th><th>Conta</th><th class="n">Lucro do saque</th><th class="n">Recuperou</th><th class="n">Base</th><th class="n">Cliente</th>${cols.map(k=>`<th class="n">${esc(isA()?uname(k):'Você')}</th>`).join('')}</tr></thead><tbody>${L.map(e=>`<tr><td>${dtBR(e.t)}</td><td>${esc(uname(e.cid))}</td><td>${esc(accName(ACC(e.acc)))}</td><td class="n">${rs(e.lucro)}</td><td class="n">${e.rec>0.004?rs(e.rec):'—'}</td><td class="n">${rs(e.base)}</td><td class="n">${rs(e.cli)}</td>${cols.map(k=>`<td class="n">${e.parts[k]?rs(e.parts[k]):'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nenhum saque com lucro neste período.</div>'};
+  $('#cp').onchange=e=>{CMP=e.target.value;draw()};draw()}
+
+/* ---- equipe (admin) ---- */
+function vEquipe(){const L=[...D.users].sort((a,b)=>({admin:0,agent:1,client:2}[a.role]-{admin:0,agent:1,client:2}[b.role])||a.name.localeCompare(b.name));
+  $('#main').innerHTML=`<div class="sec" style="margin-top:0"><h1>Equipe e clientes</h1><button class="btn pri" id="nu">+ Novo usuário</button></div><p class="sub">Cada pessoa entra com usuário e senha. Administradores lançam apostas; agentes cuidam dos clientes e das contas; clientes só acompanham.</p>
+   <div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>Nome</th><th>Usuário</th><th>Tipo</th><th>Telefone</th><th>Agentes</th><th>Telegram</th><th>Status</th></tr></thead><tbody>${L.map(u=>`<tr class="click" data-u="${u.id}"><td><b>${esc(u.name)}</b></td><td>${esc(u.username)}</td><td>${ROLE[u.role]}</td><td>${esc(u.phone||'')}</td><td>${u.role==='client'?esc((u.agentIds||[]).map(uname).join(', ')||'—'):''}</td><td>${u.tg?.chat?'<span class="tag t-ok">conectado</span>':'—'}</td><td>${u.active===false?'<span class="tag t-void">desativado</span>':'<span class="tag t-ok">ativo</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+  $('#nu').onclick=()=>userModal();$$('[data-u]').forEach(r=>r.onclick=()=>userModal(r.dataset.u))}
+function userModal(id){const u=id?U(id):{role:'client',agentIds:[],active:true};const ags=agentsAll();
+  openModal(`<div class="mh"><h2>${id?esc(u.name):'Novo usuário'}</h2><button class="btn ghost" data-close>Fechar</button></div><form id="uf" class="grid">
+   ${fld('Nome',inp('name',u.name,'text','required'))}${fld('Tipo de acesso',`<select name="role">${opt(Object.entries(ROLE),u.role)}</select>`)}
+   ${id?fld('Usuário',`<input value="${esc(u.username)}" disabled>`):fld('Usuário (para entrar)',inp('username','','text','required autocapitalize="none"'))+fld('Senha inicial (mín. 6)',inp('pass','','text','required minlength="6"'))}
+   ${fld('Telefone (com DDD)',inp('phone',u.phone,'tel'))}
+   <div class="wide" id="agbox"><div class="hint" style="font-weight:700">Agentes responsáveis (um ou mais)</div>${ags.map(a=>`<label class="c"><input type="checkbox" name="ag_${a.id}" ${(u.agentIds||[]).includes(a.id)?'checked':''}> ${esc(a.name)}</label>`).join('')||'<p class="hint">Cadastre um agente primeiro.</p>'}</div>
+   ${id?`<label class="c wide"><input type="checkbox" name="active" ${u.active!==false?'checked':''}> Acesso ativo</label>`:''}
+   <div class="row wide"><button class="btn pri">${id?'Salvar':'Cadastrar'}</button></div></form>
+   ${id?'<p class="hint">Para trocar a senha de alguém, desative este acesso e cadastre um novo usuário. Senhas não ficam guardadas no site.</p>':''}`);
+  const f=$('#uf');const sync=()=>$('#agbox').hidden=val(f,'role')!=='client';f.querySelector('[name=role]').onchange=sync;sync();
+  f.onsubmit=async e=>{e.preventDefault();const role=val(f,'role');const agentIds=role==='client'?ags.filter(a=>val(f,'ag_'+a.id)).map(a=>a.id):[];
+    const v={name:val(f,'name'),role,phone:val(f,'phone'),agentIds};
+    if(id){v.active=val(f,'active');if(id===ME.id&&(!v.active||role!=='admin')){toast('Você não pode tirar o seu próprio acesso de administrador');return}
+      const ops=[{op:'update',c:'users',id,v}];
+      if(JSON.stringify([...(u.agentIds||[])].sort())!==JSON.stringify([...agentIds].sort())){for(const n of ['accounts','accpriv','ledger','allocs'])for(const x of D[n].filter(x=>x.clientId===id))ops.push({op:'update',c:n,id:x.id,v:{agentIds}})}
+      for(let i=0;i<ops.length;i+=450)if(!await save(ops.slice(i,i+450)))return;toast('Salvo');closeModal();return}
+    const un=val(f,'username').toLowerCase().replace(/[^a-z0-9._-]/g,''),pw=val(f,'pass');if(!un||pw.length<6){toast('Usuário e senha (mín. 6) obrigatórios');return}
+    if(D.users.some(x=>x.username===un)){toast('Esse usuário já existe');return}
+    let uid;try{if(DEMO)uid=nid('u');else{const cr=await fb.createUserWithEmailAndPassword(secAuth,mailOf(un),pw);uid=cr.user.uid;await fb.signOut(secAuth)}}
+    catch(er){toast(er.code==='auth/email-already-in-use'?'Esse usuário já existe':'Erro: '+(er.code||er.message));return}
+    if(await save([{op:'set',c:'users',id:uid,v:{...v,username:un,active:true,createdAt:Date.now(),by:ME.id}}],`${ROLE[role]} cadastrado`)){closeModal();
+      openModal(`<div class="mh"><h2>Acesso criado</h2><button class="btn ghost" data-close>Fechar</button></div><p>Envie para ${esc(v.name)}:</p><div class="ok">Site: ${esc(location.origin+location.pathname)}<br>Usuário: <b>${esc(un)}</b><br>Senha: <b>${esc(pw)}</b></div><button class="btn" id="cpy">Copiar</button>`);
+      $('#cpy').onclick=()=>{navigator.clipboard?.writeText(`Site: ${location.origin+location.pathname}\nUsuário: ${un}\nSenha: ${pw}`);toast('Copiado')}}}}
+
+/* ---- ajustes (admin) ---- */
+function vAjustes(){$('#main').innerHTML=`<h1>Ajustes</h1><form class="card" id="sf" style="margin-top:14px"><div class="grid">
+   ${fld('Casas (uma por linha)',`<textarea name="books" style="min-height:120px">${esc(S.books.join('\n'))}</textarea>`,1)}
+   ${fld('Casa padrão',`<select name="book">${opt(S.books,S.book)}</select>`)}${fld('Esporte padrão',`<select name="sport">${opt(SPORTS,S.sport)}</select>`)}
+   ${fld('Unidade da aposta simples (% da banca)',inp('unitSimple',S.unitSimple,'num'))}${fld('Unidade por aposta do sistema (% da banca)',inp('unitSys',S.unitSys,'num'))}
+   ${fld('Endereço do serviço do Telegram',inp('worker',S.worker,'url'),1)}${fld('Usuário do bot (sem @)',inp('bot',S.bot))}</div>
+   <div class="row" style="margin-top:12px"><button class="btn pri">Salvar ajustes</button></div></form>
+   <div class="card"><h2>Cópia de segurança</h2><p class="sub">Baixa tudo (usuários, apostas, contas, extratos) num arquivo. Guarde de vez em quando.</p><button class="btn" id="bk">Baixar cópia (JSON)</button></div>`;
+  const f=$('#sf');f.onsubmit=async e=>{e.preventDefault();const v={books:val(f,'books').split(/\n|,/).map(x=>x.trim()).filter(Boolean),book:val(f,'book'),sport:val(f,'sport'),unitSimple:num(val(f,'unitSimple'))||1.5,unitSys:num(val(f,'unitSys'))||1,worker:val(f,'worker'),bot:val(f,'bot').replace(/^@/,'')};
+    await save([{op:'set',c:'meta',id:'settings',v,merge:true}],'Ajustes salvos')};
+  $('#bk').onclick=()=>{const blob=new Blob([JSON.stringify({at:new Date().toISOString(),S,...D},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`mesa-backup-${today()}.json`;a.click()}}
+
+/* ================= CLIENTE ================= */
+function vInicio(){const f=FIN[ME.id];if(!f){$('#main').innerHTML='<div class="empty">Carregando…</div>';return}
+  const open=Object.values(f.acc).filter(a=>a.status!=='encerrada');const pend=visBets().filter(b=>b.result==='pending'&&b.status!=='canceled').length;
+  $('#main').innerHTML=`<h1>Olá, ${esc(ME.name.split(' ')[0])}</h1><p class="sub">Seu agente: ${(ME.agentIds||[]).map(uname).join(', ')||'—'}. Tudo aqui é atualizado na hora em que a mesa lança, encerra ou movimenta.</p>
+   <div style="margin-top:14px">${finKPIs(f,false)}</div>
+   <div class="kp">${kpi('Lucro sacado',rs(f.lucroReal))}${kpi('Comissões descontadas',rs(f.comTot))}${f.carry>0.004?kpi('Prejuízo a recuperar',rs(f.carry),'antes de nova comissão','neg'):''}</div>
+   <div class="sec"><h2>Suas contas abertas</h2></div>
+   ${open.length?`<div class="lc">${open.map(a=>`<div class="cc" style="cursor:default"><b>${esc(a.house)}</b><div class="l">Saldo livre<em>${rs(a.saldo)}</em></div><div class="l">Em jogo<em>${rs(a.emJogo)}</em></div></div>`).join('')}</div>`:'<div class="empty">Nenhuma conta aberta no momento.</div>'}
+   <div class="sec"><h2>Apostas pendentes</h2><a class="hint" href="#apostas">ver todas (${pend})</a></div><div id="plist"></div><span id="psum" hidden></span>
+   <p class="hint" style="margin-top:20px">Como lemos os números: aposta pendente não é prejuízo, o valor fica "em jogo". O lucro é dividido só quando há saque de uma casa com lucro novo; prejuízo de conta encerrada é recuperado antes de qualquer comissão.</p>`;
+  rPend()}
+function vExtrato(){const f=FIN[ME.id];$('#main').innerHTML=`<h1>Extrato</h1><p class="sub">Cada aporte, depósito, saque, custo e divisão de lucro do seu dinheiro, com data e hora.</p><div style="margin-top:14px">${finKPIs(f,false)}</div>${extratoTable(ME.id,false)}`}
+
+/* ================= NOTIFICAÇÕES ================= */
+let tgPoll=null;
+function vNotif(){const t=ME.tg||{},p=ME.prefs||{};const ready=S.worker&&S.bot;
+  const items=isC()?[['novas','Quando uma aposta nova for feita com o meu dinheiro'],['encerradas','Quando uma aposta minha for encerrada (com o resultado)'],['extrato','Quando o agente registrar depósito, saque, custo ou aporte']]:[['novas','Novas apostas dos meus clientes'],['encerradas','Apostas encerradas dos meus clientes']];
+  $('#main').innerHTML=`<h1>Notificações</h1><p class="sub">Receba avisos no seu Telegram.</p>
+   <div class="card" style="margin-top:14px"><h2>Telegram</h2>
+    ${t.chat?`<div class="ok">Conectado${t.name?' como <b>'+esc(t.name)+'</b>':''}${t.phone?' · '+esc(t.phone):''}.</div><div class="row"><button class="btn" id="tgt">Enviar teste</button><button class="btn ghost" id="tgx">Desconectar</button></div>`:
+     ready?`<p>Toque em conectar: o Telegram abre, toque em <b>Iniciar</b> e depois em <b>Compartilhar meu número</b>. Volte para esta página que a conexão aparece sozinha.</p>${ME.phone?`<p class="hint">Número do seu cadastro: ${esc(ME.phone)}</p>`:''}<div class="row"><button class="btn pri" id="tgc">Conectar Telegram</button></div><p class="hint" id="tgs"></p>`:
+     '<div class="alert">O administrador ainda não ligou o bot do Telegram.</div>'}</div>
+   <div class="card"><h2>O que você quer receber</h2>${items.map(([k,n])=>`<label class="c"><input type="checkbox" data-pf="${k}" ${p[k]!==false?'checked':''}> ${n}</label>`).join('')}</div>`;
+  $$('[data-pf]').forEach(x=>x.onchange=()=>save([{op:'update',c:'users',id:ME.id,v:{prefs:{...(ME.prefs||{}),[x.dataset.pf]:x.checked}}}],'Preferência salva'));
+  $('#tgx')?.addEventListener('click',()=>save([{op:'update',c:'users',id:ME.id,v:{tg:null}}],'Telegram desconectado'));
+  $('#tgt')?.addEventListener('click',async()=>{if(DEMO){toast('Demonstração: teste enviado');return}
+    try{const r=await fetch(S.worker.replace(/\/$/,'')+'/test',{method:'POST',headers:{authorization:'Bearer '+await idToken()}});toast(r.ok?'Teste enviado. Confira o Telegram':'Não foi possível enviar ('+r.status+')')}catch{toast('Sem conexão com o serviço do Telegram')}});
+  $('#tgc')?.addEventListener('click',()=>{const code=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    window.open(`https://t.me/${S.bot}?start=${code}`,'_blank');$('#tgs').textContent='Aguardando você tocar em Iniciar e compartilhar o número no Telegram…';
+    clearInterval(tgPoll);let n=0;tgPoll=setInterval(async()=>{if(++n>100){clearInterval(tgPoll);$('#tgs').textContent='Tempo esgotado. Tente de novo.';return}
+      try{const r=await fetch(S.worker.replace(/\/$/,'')+'/claim?code='+code);if(!r.ok)return;const j=await r.json();if(!j.chat)return;clearInterval(tgPoll);
+        const dg=s=>String(s||'').replace(/\D/g,'').slice(-8);const match=!ME.phone||!j.phone||dg(ME.phone)===dg(j.phone);
+        if(!match){$('#tgs').innerHTML=`<span class="neg">O número do Telegram (${esc(j.phone)}) é diferente do número do seu cadastro. Peça ao seu agente para corrigir o cadastro ou conecte o Telegram do número certo.</span>`;return}
+        await save([{op:'update',c:'users',id:ME.id,v:{tg:{chat:j.chat,name:j.name||'',phone:j.phone||'',at:Date.now()},prefs:{novas:true,encerradas:true,extrato:true,...(ME.prefs||{})}}}],'Telegram conectado')}catch{}},3000)})}
+
+/* ================= DEMONSTRAÇÃO (?demo=admin|agent|client) ================= */
+function startDemo(){const t=today(),y=addDays(t,-1),d3=addDays(t,-3),d10=addDays(t,-10),ms=(d,h='12:00')=>Date.parse(d+'T'+h);
+  D.users=[{id:'raf',name:'Rafael',username:'rafael',role:'admin',active:true,agentIds:[]},{id:'far',name:'Farinha',username:'farinha',role:'admin',active:true,agentIds:[]},
+    {id:'ag1',name:'João Agente',username:'joao',role:'agent',active:true,agentIds:[],phone:'81 99999-0001'},{id:'ag2',name:'Pedro Agente',username:'pedro',role:'agent',active:true,agentIds:[]},
+    {id:'c1',name:'Ana Souza',username:'ana',role:'client',active:true,agentIds:['ag1'],phone:'81 98888-0001',tg:{chat:111,name:'Ana'},prefs:{}},
+    {id:'c2',name:'Bruno Lima',username:'bruno',role:'client',active:true,agentIds:['ag1','ag2'],phone:'81 98888-0002'},
+    {id:'c3',name:'Carla Dias',username:'carla',role:'client',active:true,agentIds:['ag2'],phone:'81 98888-0003'}];
+  D.accounts=[{id:'a1',clientId:'c1',agentIds:['ag1'],house:'Bet365',status:'ativa',createdAt:ms(d10)},{id:'a2',clientId:'c1',agentIds:['ag1'],house:'Betano',status:'ativa',createdAt:ms(d10)},
+    {id:'a3',clientId:'c2',agentIds:['ag1','ag2'],house:'Bet365',status:'ativa',createdAt:ms(d10)},{id:'a4',clientId:'c3',agentIds:['ag2'],house:'Bet365',status:'ativa',limited:true,createdAt:ms(d10)},
+    {id:'a5',clientId:'c3',agentIds:['ag2'],house:'Superbet',status:'encerrada',closeWhy:'Bloqueada',closedAt:ms(d3,'18:00'),createdAt:ms(d10)}];
+  D.accpriv=[{id:'a1',clientId:'c1',agentIds:['ag1'],owner:'Maria F.',phoneId:'p1',chipId:'k1'},{id:'a2',clientId:'c1',agentIds:['ag1'],owner:'José P.',phoneId:'p2',chipId:'k2'},{id:'a3',clientId:'c2',agentIds:['ag1','ag2'],owner:'Luiza M.',phoneId:'p1'},{id:'a4',clientId:'c3',agentIds:['ag2'],owner:'Rui T.'},{id:'a5',clientId:'c3',agentIds:['ag2'],owner:'Rui T.'}];
+  D.phones=[{id:'p1',agentId:'ag1',nick:'Cel 01',model:'Moto G24',status:'Em uso'},{id:'p2',agentId:'ag1',nick:'Cel 02',model:'Galaxy A15',status:'Em uso'}];
+  D.chips=[{id:'k1',agentId:'ag1',number:'81 97777-0001',carrier:'Vivo',phoneId:'p1',status:'Em uso'},{id:'k2',agentId:'ag1',number:'81 97777-0002',carrier:'Claro',phoneId:'p2',status:'Em uso'}];
+  const L=(id,c,type,amount,date,accountId='',extra={})=>({id,clientId:c,agentIds:U(c).agentIds,type,amount,date,time:'10:00',accountId,by:'ag1',createdAt:ms(date),...extra});
+  D.ledger=[L('l1','c1','aporte',5000,d10),L('l2','c1','deposito',3000,d10,'a1'),L('l3','c1','deposito',1500,d10,'a2'),L('l4','c1','custo',120,d10,'',{costKind:'Chip'}),
+    L('l5','c2','aporte',3000,d10),L('l6','c2','deposito',3000,d10,'a3'),L('l7','c3','aporte',4000,d10),L('l8','c3','deposito',2000,d10,'a4'),L('l9','c3','deposito',2000,d10,'a5'),L('l10','c3','saque',800,d3,'a5'),
+    L('l11','c1','saque',400,y,'a1',{time:'20:00'})];
+  const B=(id,o)=>({id,sport:'CS2',book:'Bet365',event:'',player:'',opp:'',market:'Kills',sub:'Player duels',line:0,maps:'Mapa 1',units:1,kind:'simple',status:'on',by:'raf',log:[],...o});
+  D.bets=[B('b1',{raw:'frozen > broky mapa 1',date:d3,time:'15:00',odds:1.85,result:'win',createdAt:ms(d3,'14:20'),settledAt:ms(d3,'16:10'),event:'MOUZ x FaZe'}),
+    B('b2',{raw:'Luchov over 2,5 chutes',sport:'Futebol',market:'Chutes',sub:'Over chutes',line:2.5,maps:'',date:y,time:'16:00',odds:1.9,result:'loss',createdAt:ms(y,'15:00'),settledAt:ms(y,'18:00'),event:'Besiktas x Levski'}),
+    B('b3',{raw:'m0NESY +3.5 x donk mapa 2',date:t,time:'17:00',odds:1.8,result:'pending',createdAt:Date.now()-3600e3,event:'G2 x Spirit'}),
+    B('b4',{raw:'Champions + Major',kind:'system',sysK:3,sysN:7,odds:'',date:t,time:'13:00',result:'pending',createdAt:Date.now()-7200e3,book:'Bet365'})];
+  const A=(b,c,acc,stake,odds,o={})=>({id:b+'_'+c,betId:b,clientId:c,agentIds:U(c).agentIds,accountId:acc,house:ACC(acc)?.house||'Bet365',kind:o.kind||'simple',units:1,stake,odds,line:0,result:o.result||'pending',status:'on',createdAt:o.createdAt||Date.now(),...o});
+  D.allocs=[A('b1','c1','a1',75,1.85,{result:'win',settledAt:ms(d3,'16:10'),createdAt:ms(d3,'14:20')}),A('b1','c2','a3',45,1.83,{result:'win',settledAt:ms(d3,'16:10'),createdAt:ms(d3,'14:20')}),A('b1','c3','a5',60,1.85,{result:'loss',ovr:true,settledAt:ms(d3,'16:10'),createdAt:ms(d3,'14:20')}),
+    A('b2','c1','a1',75,1.9,{result:'loss',settledAt:ms(y,'18:00'),createdAt:ms(y,'15:00')}),A('b2','c2','a3',45,1.9,{result:'loss',settledAt:ms(y,'18:00'),createdAt:ms(y,'15:00')}),
+    A('b3','c1','a1',72,1.8),A('b3','c2','a3',44,1.78),A('b4','c1','a1',330,'',{kind:'system'}),A('b4','c2','a3',200,'',{kind:'system'})];
+  D.allocs.find(a=>a.id==='b1_c3').ovr=true;D.allocs.find(a=>a.id==='b1_c3').result='loss';
+  const who=QS.get('demo')||'admin';const pick={admin:'raf',agent:'ag1',client:'c1'}[who]||who;ME=D.users.find(u=>u.id===pick)||D.users[0];
+  S.worker='';S.bot='mesa_demo_bot';
+  $('#demobar').hidden=false;$('#demobar').innerHTML=`Demonstração — nada é salvo. Ver como: <select id="dsw">${opt(D.users.map(u=>[u.id,u.name+' ('+ROLE[u.role]+')']),ME.id)}</select>`;
+  $('#dsw').onchange=e=>{ME=D.users.find(u=>u.id===e.target.value);location.hash='';afterData()};
+  afterData()}
+boot();
+
+</script>
+</body></html>
