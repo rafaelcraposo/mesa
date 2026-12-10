@@ -42,7 +42,7 @@ const inp=(name,v,type='text',extra='')=>`<input name="${name}" type="${type}" v
 
 /* ================= ESTADO ================= */
 let D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};
-let S={books:['Bet365','Betano','Superbet','1win','Thunderpick'],book:'Bet365',sport:'CS2',unitSimple:1.5,unitSys:1,worker:'',bot:''};
+let S={books:['Bet365','Betano','Superbet','1win','Thunderpick'],book:'Bet365',sport:'CS2',unitSimple:1.5,unitSys:1,worker:'https://mesa-tg.rafaelcoutinhoraposo.workers.dev',bot:'SilvioBorbaBot'};
 let ME=null,bets=[],FIN={},drafts=[];
 const isA=()=>ME?.role==='admin',isG=()=>ME?.role==='agent',isC=()=>ME?.role==='client',isStaff=()=>isA()||isG();
 const U=id=>D.users.find(u=>u.id===id);
