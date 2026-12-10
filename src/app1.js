@@ -94,7 +94,7 @@ async function boot(){
   auth.onAuthStateChanged(AU,async user=>{stopListen();
     if(!user){ME=null;showLogin();return}
     $('#gate').innerHTML='<div class="empty">Carregando…</div>';
-    fb.onSnapshot(fb.doc(FS,'users',user.uid),s=>{const was=ME?.role;
+    fb.onSnapshot(fb.doc(FS,'users',user.uid),{includeMetadataChanges:true},s=>{if(s.metadata.hasPendingWrites)return;const was=ME?.role;
       if(!s.exists()){$('#gate').innerHTML=`<div class="card login"><h2>Usuário sem cadastro</h2><p class="sub">Peça ao administrador para cadastrar você.</p><button class="btn" id="out">Sair</button></div>`;$('#out').onclick=()=>fb.signOut(AU);return}
       ME={id:s.id,...s.data()};
       if(ME.active===false){stopListen();$('#gate').innerHTML=`<div class="card login"><h2>Acesso desativado</h2><p class="sub">Fale com o seu agente.</p><button class="btn" id="out">Sair</button></div>`;$('#out').onclick=()=>fb.signOut(AU);$('#main').hidden=$('#nav').hidden=true;return}
@@ -111,10 +111,11 @@ async function showLogin(){$('#nav').hidden=$('#main').hidden=true;$('#who').inn
     catch(er){$('#lerr').textContent=/invalid|wrong|not-found|credential/.test(er.code||'')?'Usuário ou senha incorretos.':(er.message||er.code)}}}
 let unsubs=[];
 function stopListen(){unsubs.forEach(f=>f());unsubs=[]}
-function listen(){stopListen();const parts={};const q=fb.query,c=n=>fb.collection(FS,n),w=fb.where;
+let listenGen=0,relistenT=null;
+function listen(){stopListen();listenGen++;const parts={};const q=fb.query,c=n=>fb.collection(FS,n),w=fb.where;
   const L=(col,key,qq)=>unsubs.push(fb.onSnapshot(qq,s=>{parts[col]=parts[col]||{};parts[col][key]=s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:'estimate'})}));
     const m=new Map();for(const k in parts[col])for(const x of parts[col][k])m.set(x.id,x);D[col]=[...m.values()];
-    for(const x of D[col])if(x.at&&x.at.toMillis)x.at=x.at.toMillis();afterData()},e=>console.warn(col,key,e)));
+    for(const x of D[col])if(x.at&&x.at.toMillis)x.at=x.at.toMillis();afterData()},e=>{console.warn(col,key,e);/* tenta de novo: logo após criar o acesso o banco pode recusar por alguns segundos */const gen=listenGen;setTimeout(()=>{if(gen===listenGen&&ME)listen()},4000)}));
   unsubs.push(fb.onSnapshot(fb.doc(FS,'meta','settings'),s=>{if(s.exists())S={...S,...s.data()};afterData()},()=>{}));
   if(isA()){for(const n of ['users','bets','allocs','accounts','accpriv','ledger','phones','chips'])L(n,'all',c(n))}
   else if(isG()){L('users','staff',q(c('users'),w('role','in',['admin','agent'])));L('users','mine',q(c('users'),w('agentIds','array-contains',ME.id)));L('bets','all',c('bets'));

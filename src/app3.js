@@ -167,7 +167,7 @@ function userModal(id){const u=id?U(id):{role:'client',agentIds:[],active:true};
     catch(er){toast(er.code==='auth/email-already-in-use'?'Esse usuário já existe':'Erro: '+(er.code||er.message));return}
     if(await save([{op:'set',c:'users',id:uid,v:{...v,username:un,active:true,createdAt:Date.now(),by:ME.id}}],`${ROLE[role]} cadastrado`)){closeModal();
       openModal(`<div class="mh"><h2>Acesso criado</h2><button class="btn ghost" data-close>Fechar</button></div><p>Envie para ${esc(v.name)}:</p><div class="ok">Site: ${esc(location.origin+location.pathname)}<br>Usuário: <b>${esc(un)}</b><br>Senha: <b>${esc(pw)}</b></div><button class="btn" id="cpy">Copiar</button>`);
-      $('#cpy').onclick=()=>{navigator.clipboard?.writeText(`Site: ${location.origin+location.pathname}\nUsuário: ${un}\nSenha: ${pw}`);toast('Copiado')}}}}
+      $('#cpy').onclick=async()=>{try{await navigator.clipboard.writeText(`Site: ${location.origin+location.pathname}\nUsuário: ${un}\nSenha: ${pw}`);toast('Copiado')}catch{toast('Não deu para copiar; selecione o texto e copie')}}}}}
 
 /* ---- ajustes (admin) ---- */
 function vAjustes(){$('#main').innerHTML=`<h1>Ajustes</h1><form class="card" id="sf" style="margin-top:14px"><div class="grid">
