@@ -94,12 +94,76 @@ td input.w{width:76px}
 .log{font-size:13px;color:var(--mut);border-left:2px solid var(--line);padding-left:10px;margin:4px 0}
 .demo{background:var(--warn);color:#111;text-align:center;font-size:13px;font-weight:700;padding:4px}
 .demo select{min-height:28px;width:auto;font-size:13px;padding:0 4px;background:#fff;color:#111}
+
+/* ===== layout v2 ===== */
+.wrap{max-width:1080px}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:12px 0;margin-bottom:4px}
+.who{display:flex;align-items:center;gap:10px}.who .nm{line-height:1.25}.who .nm b{display:block}
+.who .out{min-height:36px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font:600 13px Manrope,system-ui,sans-serif;color:var(--mut);cursor:pointer;text-decoration:none}
+nav{margin:4px 0 22px}
+.bnav,.more-sheet{display:none}
+.scroll{background:var(--card);border-radius:16px;padding:2px 14px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.scroll table tr:last-child td{border-bottom:0}
+.sec{margin:30px 0 12px}
+.pc{grid-template-columns:56px minmax(0,1fr) auto}
+.more{margin:-4px 0 14px}.more summary{padding:8px 0}
+.dl{background:var(--card);border-radius:14px;padding:4px 14px;margin-top:6px}
+.dl div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}.dl div:last-child{border-bottom:0}.dl span{color:var(--mut)}.dl b{white-space:nowrap}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 16px}
+@media(max-width:720px){
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  .wrap{padding:0 14px 30px}
+  header{padding:10px 0}
+  .brand{font-size:18px}
+  .who .nm span{display:none}
+  nav#nav{display:none!important}
+  .bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.06)}
+  .bnav a,.bnav button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;color:var(--mut);text-decoration:none;font:700 11px Manrope,system-ui,sans-serif;background:none;border:0;border-radius:12px;position:relative;cursor:pointer;padding:0}
+  .bnav svg{width:22px;height:22px}
+  .bnav .act{color:var(--pri);background:var(--soft)}
+  .bnav i{position:absolute;top:4px;left:calc(50% + 6px);background:var(--pri);color:var(--pri-ink);font:800 10px Manrope,sans-serif;font-style:normal;border-radius:99px;padding:0 5px;line-height:16px}
+  .more-sheet.open{display:block;position:fixed;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:9;background:var(--card);border-radius:16px;padding:6px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+  .more-sheet a{display:flex;align-items:center;gap:12px;padding:0 14px;min-height:50px;border-radius:12px;color:var(--ink);text-decoration:none;font-weight:700}
+  .more-sheet a.act{background:var(--soft);color:var(--pri)}.more-sheet svg{width:20px;height:20px;color:var(--mut)}
+  h1{font-size:26px}
+  .card{padding:16px;border-radius:16px}
+  .sec{margin:24px 0 10px}
+  .kp{grid-template-columns:1fr 1fr;gap:8px}.kp>div{padding:10px 12px}.kp b{font-size:18px}.kp .big b{font-size:28px}
+  .kp span{font-size:11.5px}
+  .acts{display:grid;grid-template-columns:repeat(3,1fr)}.acts .btn{padding:0 6px;font-size:13.5px}
+  .filters{grid-template-columns:1fr 1fr}.filters>:first-child{grid-column:1/-1}
+  .pc{grid-template-columns:48px minmax(0,1fr);padding:12px}.rbs{grid-column:1/-1}.rbs .rb{flex:1 1 0}.rbs .btn{width:100%}
+  .scroll{padding:0 12px}
+  table.rows,table.rows tbody{display:block}table.rows thead{display:none}
+  table.rows tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
+  table.rows tr::after{content:"";order:1;flex-basis:100%;height:0}
+  table.rows td{border:0;padding:0;font-size:12.5px;color:var(--mut);order:2;text-align:left!important;white-space:normal}
+  table.rows td.t{order:0;flex:1 1 0;font-size:15px;color:var(--ink)}
+  table.rows td.a{order:0;flex:0 0 auto;text-align:right!important;font-size:15px;font-weight:700}
+  table.rows td.a:not(.pos):not(.neg){color:var(--ink)}
+  table.rows td:not(.t):not(.a):not(.nl)::before{content:attr(data-l) " "}
+  table.rows td.x,table.rows td:empty{display:none}
+  table.rows td.full{flex-basis:100%}
+  table.rows td .btn{min-height:32px;padding:0 10px;margin-top:2px}
+  table.rows td .w{width:110px}
+  table.alloc,table.alloc tbody{display:block}table.alloc thead{display:none}
+  table.alloc tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:14px 0;border-bottom:1px solid var(--line)}
+  table.alloc td{border:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:14px}
+  table.alloc td:nth-child(1){grid-column:1;grid-row:1;justify-content:center}
+  table.alloc td:nth-child(2){grid-column:2/5;grid-row:1}
+  table.alloc td:nth-child(3){grid-column:1/5}
+  table.alloc td:nth-child(n+4)::before{content:attr(data-l);font-size:11px;color:var(--mut);font-weight:700}
+  table.alloc td:empty{display:none}
+  table.alloc td input.w,table.alloc td select{width:100%}
+  .modal{padding:0;align-items:flex-end}.modal>.card{border-radius:20px 20px 0 0;margin:0;max-height:94vh;overflow:auto;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+  .draft{padding:12px 10px}
+}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(max-width:640px){.filters{grid-template-columns:1fr 1fr}.filters input{grid-column:1/-1}.pc{grid-template-columns:44px minmax(0,1fr)}.rbs{grid-column:1/-1;justify-content:flex-start}.kp .big{grid-column:1/-1}.kp b{font-size:20px}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font-size:12px}.stack td:empty{display:none}}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr');c.dataset.l=h?.cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('table.rows td:not([data-l]),table.alloc td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr')?.cells[i];c.dataset.l=h?.textContent||'';const r=h?.dataset.r;if(r)c.classList.add(...r.split(' '))}}).observe(document,{childList:true,subtree:true})</script>
 </head><body>
 <div id="demobar" class="demo" hidden></div>
 <div class="wrap">
@@ -108,6 +172,7 @@ td input.w{width:76px}
 <nav id="nav" hidden></nav>
 <main id="main" hidden></main>
 </div>
+<nav class="bnav" id="bnav" hidden></nav><div class="more-sheet" id="msheet"></div>
 <div class="modal" id="modal"><div class="card" id="mbody"></div></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tundo" hidden>Desfazer</button></div>
 <script type="module">
@@ -393,9 +458,17 @@ function listen(){stopListen();listenGen++;const parts={};const q=fb.query,c=n=>
     for(const n of ['allocs','accounts','ledger'])L(n,'mine',q(c(n),w('clientId','==',ME.id)))}
   afterData()}
 function afterData(){if(!ME)return;if(DEMO)ME=D.users.find(u=>u.id===ME.id)||ME;else{const i=D.users.findIndex(u=>u.id===ME.id);if(i>=0)D.users[i]=ME;else D.users.push(ME)}recompute();$('#gate').innerHTML='';$('#nav').hidden=$('#main').hidden=false;
-  $('#who').innerHTML=`<b>${esc(ME.name)}</b>${ROLE[ME.role]} · <button id="logout">sair</button>`;$('#logout').onclick=()=>DEMO?location.search='':fb.signOut(AU);render()}
+  $('#who').innerHTML=`<div class="nm"><b>${esc(ME.name)}</b><span>${ROLE[ME.role]}</span></div><button class="out" id="logout">Sair</button>`;$('#logout').onclick=()=>DEMO?location.search='':fb.signOut(AU);render()}
 
 /* ================= NAVEGAÇÃO ================= */
+const sv=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICO={apostas:sv('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),hist:sv('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>'),
+ clientes:sv('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14c2.2.6 3.5 2.6 3.5 6"/>'),contas:sv('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M16 15h2"/>'),
+ comissoes:sv('<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>'),equipe:sv('<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17c.8-1.8 2.2-2.6 4-2.6s3.2.8 4 2.6"/>'),
+ ajustes:sv('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+ aparelhos:sv('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/>'),notif:sv('<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'),
+ inicio:sv('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>'),extrato:sv('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),mais:sv('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>')};
+document.addEventListener('click',e=>{const m=$('#msheet');if(m&&m.classList.contains('open')&&!e.target.closest('#msheet,#bmore'))m.classList.remove('open')});
 const VIEWS={admin:[['apostas','Apostas'],['hist','Histórico'],['clientes','Clientes'],['contas','Contas'],['comissoes','Comissões'],['equipe','Equipe'],['ajustes','Ajustes']],
   agent:[['apostas','Apostas'],['hist','Histórico'],['clientes','Clientes'],['contas','Contas'],['aparelhos','Aparelhos'],['comissoes','Comissões'],['notif','Notificações']],
   client:[['inicio','Início'],['apostas','Apostas'],['hist','Histórico'],['extrato','Extrato'],['notif','Notificações']]};
@@ -404,6 +477,11 @@ addEventListener('hashchange',()=>{if(ME){render();scrollTo(0,0)}});
 let renderT=null;
 function render(){if(!ME)return;const r=route();const pend=visBets().filter(b=>b.result==='pending'&&b.status!=='canceled').length;
   $('#nav').innerHTML=VIEWS[ME.role].map(([k,n])=>`<a href="#${k}" class="${r.v===k||(r.v==='cliente'&&k==='clientes')?'act':''}">${n}${k==='apostas'&&pend?` <b>${pend}</b>`:''}</a>`).join('');
+  const V=VIEWS[ME.role],act=k=>r.v===k||(r.v==='cliente'&&k==='clientes'),main=V.length>5?V.slice(0,4):V,rest=V.length>5?V.slice(4):[];
+  const it=([k,n])=>`<a href="#${k}" class="${act(k)?'act':''}">${ICO[k]||''}<span>${n}</span>${k==='apostas'&&pend?`<i>${pend}</i>`:''}</a>`;
+  $('#bnav').hidden=false;$('#bnav').innerHTML=main.map(it).join('')+(rest.length?`<button id="bmore" class="${rest.some(([k])=>act(k))?'act':''}">${ICO.mais}<span>Mais</span></button>`:'');
+  $('#msheet').innerHTML=rest.map(([k,n])=>`<a href="#${k}" class="${act(k)?'act':''}">${ICO[k]||''}${n}</a>`).join('');$('#msheet').classList.remove('open');
+  const bm=$('#bmore');if(bm)bm.onclick=e=>{e.stopPropagation();$('#msheet').classList.toggle('open')};
   const keep=document.activeElement&&$('#main').contains(document.activeElement)&&document.activeElement.matches('input,textarea,select');
   if(keep&&r.v==='apostas'&&drafts.length){rPend();return}
   ({apostas:vApostas,hist:vHist,clientes:vClientes,cliente:vCliente,contas:vContas,aparelhos:vAparelhos,comissoes:vComissoes,equipe:vEquipe,ajustes:vAjustes,inicio:vInicio,extrato:vExtrato,notif:vNotif}[r.v]||vApostas)(r.arg)}
@@ -469,7 +547,7 @@ function allocTable(d,i){const rows=d.allocs.map((a,j)=>{const c=U(a.cid),f=FIN[
     ${d.kind==='system'?'':`<td><input class="w" data-i="${i}" data-j="${j}" data-a="odds" inputmode="decimal" value="${esc(a.odds)}"></td><td><input class="w" data-i="${i}" data-j="${j}" data-a="line" value="${esc(a.line)}"></td>`}</tr>`}).join('');
   const on=d.allocs.filter(a=>a.on),tot=on.reduce((s,a)=>s+num(a.stake),0);
   return`<details class="dist" data-i="${i}" ${d.open?'open':''}><summary>Distribuição: ${on.length} cliente${on.length===1?'':'s'} · ${rs(tot)}</summary>
-   <div class="scroll"><table><thead><tr><th></th><th>Cliente</th><th>Conta</th><th>Unid.</th><th>R$</th>${d.kind==='system'?'':'<th>Odd</th><th>Linha</th>'}</tr></thead><tbody>${rows||'<tr><td colspan="7" class="empty">Nenhum cliente cadastrado</td></tr>'}</tbody></table></div>
+   <div class="scroll"><table class="alloc"><thead><tr><th></th><th>Cliente</th><th>Conta</th><th>Unid.</th><th>R$</th>${d.kind==='system'?'':'<th>Odd</th><th>Linha</th>'}</tr></thead><tbody>${rows||'<tr><td colspan="7" class="empty">Nenhum cliente cadastrado</td></tr>'}</tbody></table></div>
    <p class="hint">Unidade: ${d.kind==='system'?`${String(S.unitSys).replace('.',',')}% da banca por aposta do sistema`:`${String(S.unitSimple).replace('.',',')}% da banca`}. Odd e linha podem ser diferentes por conta; desmarque quem fica de fora.</p></details>`}
 function rDrafts(){const el=$('#drafts');if(!el)return;
   el.innerHTML=drafts.map((d,i)=>`<div class="draft" data-i="${i}"><div class="row" style="justify-content:space-between"><div class="sel">${d.kind==='system'?'Sistema':esc(d.raw||label(d))}</div><button class="btn ghost sm" data-rm="${i}">Remover</button></div>
@@ -546,7 +624,7 @@ async function settle(id,r){const b=D.bets.find(x=>x.id===id);if(!b)return;const
 function sysClose(id){const b=D.bets.find(x=>x.id===id);const al=liveAllocs(id);
   openModal(`<div class="mh"><div><h2>Encerrar sistema</h2><p class="sub">${esc(betTitle(b))}</p></div><button class="btn ghost" data-close>Fechar</button></div>
    <div class="row">${fld('Retorno por R$ 1 apostado (preenche todos)','<input id="mult" inputmode="decimal" placeholder="ex.: 1,85 ou 0">')}<button class="btn sm" id="apm" style="align-self:end">Aplicar</button></div>
-   <div class="scroll"><table class="stack"><thead><tr><th>Cliente</th><th>Casa</th><th class="n">Apostado</th><th>Retornou (R$)</th></tr></thead><tbody>${al.map(a=>`<tr><td>${esc(uname(a.clientId))}</td><td>${esc(a.house)}</td><td class="n">${rs(a.stake)}</td><td><input class="w" data-ret="${a.id}" data-st="${a.stake}" inputmode="decimal" value="${a.ret??''}"></td></tr>`).join('')}</tbody></table></div>
+   <div class="scroll"><table class="rows"><thead><tr><th data-r="t">Cliente</th><th>Casa</th><th class="n">Apostado</th><th data-r="a">Retornou (R$)</th></tr></thead><tbody>${al.map(a=>`<tr><td>${esc(uname(a.clientId))}</td><td>${esc(a.house)}</td><td class="n">${rs(a.stake)}</td><td><input class="w" data-ret="${a.id}" data-st="${a.stake}" inputmode="decimal" value="${a.ret??''}"></td></tr>`).join('')}</tbody></table></div>
    <div class="row" style="margin-top:12px"><button class="btn pri" id="sysok">Encerrar sistema</button></div>`);
   $('#apm').onclick=()=>{const m=num($('#mult').value);$$('[data-ret]').forEach(x=>x.value=String(Math.round(num(x.dataset.st)*m*100)/100).replace('.',','))};
   $('#sysok').onclick=async()=>{const ins=$$('[data-ret]');if(ins.some(x=>x.value.trim()==='')){toast('Preencha o retorno de todos (0 se não voltou nada)');return}
@@ -566,9 +644,9 @@ function betModal(id){const b=D.bets.find(x=>x.id===id);if(!b)return;const al=al
        ${b.kind==='system'?`<td><input class="w" data-k="ret" inputmode="decimal" value="${a?.ret??''}" placeholder="aberto"></td>`:`<td><input class="w" data-k="odds" inputmode="decimal" value="${a?a.odds:b.odds}"></td><td><input class="w" data-k="line" value="${esc(a?a.line:b.line)}"></td>
        <td><select data-k="res">${opt([['','= aposta'],...Object.entries(RES).filter(([k])=>!['done','canceled'].includes(k))],a?.ovr?a.result:'')}</select></td>`}<td class="n">${a&&allocDone(a)?`<span class="${cls(allocPL(a))}">${brl(allocPL(a))}</span>`:''}</td></tr>`}).join('')}
   else rows=al.map(a=>`<tr><td>${esc(uname(a.clientId))}</td><td>${esc(a.house)}</td><td class="n">${rs(a.stake)}</td><td class="n">${b.kind==='system'?(a.ret!=null&&a.ret!==''?rs(a.ret):'—'):odd(a.odds)+(a.line!==''&&a.line!=null&&String(a.line)!==String(b.line)?' · linha '+esc(a.line):'')}</td><td>${tagRes(allocOn(a)?a.result:'canceled')}</td><td class="n ${cls(allocPL(a))}">${allocDone(a)?brl(allocPL(a)):''}</td></tr>`).join('');
-  const th=ed?`<th></th><th>Cliente</th><th>Conta</th><th>R$</th>${b.kind==='system'?'<th>Retornou</th>':'<th>Odd</th><th>Linha</th><th>Resultado</th>'}<th class="n">Lucro</th>`:`<th>Cliente</th><th>Casa</th><th class="n">Valor</th><th class="n">${b.kind==='system'?'Retornou':'Odd'}</th><th>Status</th><th class="n">Lucro</th>`;
+  const th=ed?`<th></th><th>Cliente</th><th>Conta</th><th>R$</th>${b.kind==='system'?'<th>Retornou</th>':'<th>Odd</th><th>Linha</th><th>Resultado</th>'}<th class="n">Lucro</th>`:`<th data-r="t">Cliente</th><th>Casa</th><th class="n">Valor</th><th class="n">${b.kind==='system'?'Retornou':'Odd'}</th><th>Status</th><th class="n" data-r="a">Lucro</th>`;
   const form=ed?`<details><summary>Editar dados da aposta</summary><div class="grid" id="bf">${(b.kind==='system'?SF:DF).filter(f=>f[0]!=='units'||true).map(f=>bfield(f,b[f[0]],'')).join('')}</div></details>`:'';
-  openModal(head+form+`<h3 style="margin-top:12px">${ed?'Distribuição':'Valores'}</h3><div class="scroll"><table class="${ed?'':'stack'}" id="bat"><thead><tr>${th}</tr></thead><tbody>${rows||'<tr><td class="empty">—</td></tr>'}</tbody></table></div>
+  openModal(head+form+`<h3 style="margin-top:12px">${ed?'Distribuição':'Valores'}</h3><div class="scroll"><table class="${ed?'alloc':'rows'}" id="bat"><thead><tr>${th}</tr></thead><tbody>${rows||'<tr><td class="empty">—</td></tr>'}</tbody></table></div>
    ${ed?`<div class="row" style="margin-top:12px"><button class="btn pri" id="bsave">Salvar alterações</button>${b.result!=='pending'&&b.status!=='canceled'?'<button class="btn" id="breop">Reabrir (voltar a pendente)</button>':''}${b.status!=='canceled'?'<button class="btn dng" id="bcan">Cancelar aposta</button>':''}</div>`:''}
    <h3 style="margin-top:16px">Histórico de alterações</h3>${(b.log||[]).length?b.log.map(l=>`<div class="log">${dtBR(l.t)} · ${esc(uname(l.by))}: ${esc(l.txt)}</div>`).join(''):'<p class="hint">Nenhuma alteração depois do lançamento.</p>'}`);
   if(!ed)return;
@@ -608,14 +686,15 @@ function rHist(){const q=nz(HF.q);
   let st=0,pl=0,g=0,r=0,u=0,nS=0;for(const b of L){if(b.status==='canceled')continue;const s=sumAl(liveAllocs(b.id));st+=s.st;pl+=s.pl;if(b.result==='win'||b.result==='hw')g++;if(b.result==='loss'||b.result==='hl')r++;if(b.kind!=='system'){u+=unitPL(b);nS++}}
   $('#hk').innerHTML=`<div class="kp"><div class="big"><span>Lucro ${isC()?'seu ':''}no período</span><b class="${cls(pl)}">${brl(pl)}</b><span>ROI ${pc(st?pl/st:NaN)} sobre ${rs(st)} apostados</span></div>
    <div><span>Apostas</span><b>${L.length}</b><span>${g} G · ${r} R</span></div><div><span>Resultado em unidades</span><b class="${cls(u)}">${fu(u)}</b><span>apostas simples</span></div></div>`;
-  $('#hl').innerHTML=L.length?`<div class="scroll"><table class="stack"><thead><tr><th>Jogo</th><th>Aposta</th><th>Casa</th><th class="n">Odd</th><th>Resultado</th><th class="n">${isC()?'Valor':'Apostado'}</th><th class="n">Lucro</th></tr></thead><tbody>${L.map(b=>{const s=sumAl(liveAllocs(b.id));
+  $('#hl').innerHTML=L.length?`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Jogo</th><th data-r="t">Aposta</th><th data-r="nl">Casa</th><th class="n">Odd</th><th data-r="nl">Resultado</th><th class="n">${isC()?'Valor':'Apostado'}</th><th class="n" data-r="a">Lucro</th></tr></thead><tbody>${L.map(b=>{const s=sumAl(liveAllocs(b.id));
     return`<tr class="click" data-bet="${b.id}"><td>${dBR(b.date)} ${esc(b.time)}</td><td><b>${esc(betTitle(b))}</b>${b.event?`<div class="hint">${esc(b.event)}</div>`:''}</td><td>${esc(b.book)}</td><td class="n">${b.kind==='system'?'—':odd(isC()?liveAllocs(b.id)[0]?.odds:b.odds)}</td><td>${tagRes(b.status==='canceled'?'canceled':b.result)}</td><td class="n">${rs(s.st)}</td><td class="n ${cls(s.pl)}">${b.status==='canceled'?'—':brl(s.pl)}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nada neste período.</div>'}
 
 /* ================= CLIENTES ================= */
 const kpi=(lab,v,sub,c,big)=>`<div${big?' class="big"':''}><span>${lab}</span><b class="${c||''}">${v}</b>${sub?`<span>${sub}</span>`:''}</div>`;
-function finKPIs(f,full){return`<div class="kp">${kpi('Banca atual',rs(f.banca),'contas abertas + caixa','',true)}${kpi('Investido',rs(f.investido),'aportes − devoluções')}
-  ${kpi('Resultado',brl(f.resultado),f.investido?pc(f.resultado/f.investido)+' sobre o investido':'',cls(f.resultado))}${kpi('Em jogo',rs(f.emJogo),'apostas pendentes')}
-  ${full?kpi('Saldo livre nas casas',rs(f.saldoContas))+kpi('Caixa com o agente',rs(f.caixa),'fora das casas',f.caixa<-0.004?'neg':'')+kpi('Lucro sacado',rs(f.lucroReal),'lucro realizado em saques')+kpi('Comissões descontadas',rs(f.comTot))+kpi('Prejuízo a recuperar',rs(f.carry),'contas encerradas + custos',f.carry>0.004?'neg':''):''}</div>`}
+function finKPIs(f,full){const row=(l,v,c)=>`<div><span>${l}</span><b class="${c||''}">${v}</b></div>`;
+  return`<div class="kp">${kpi('Banca atual',rs(f.banca),'contas abertas + caixa','',true)}${kpi('Investido',rs(f.investido),'aportes − devoluções')}
+  ${kpi('Resultado',brl(f.resultado),f.investido?pc(f.resultado/f.investido)+' sobre o investido':'',cls(f.resultado))}${kpi('Em jogo',rs(f.emJogo),'apostas pendentes')}${full&&f.carry>0.004?kpi('Prejuízo a recuperar',rs(f.carry),'antes de nova comissão','neg'):''}</div>
+  ${full?`<details class="more"><summary>Mais números</summary><div class="dl">${row('Saldo livre nas casas',rs(f.saldoContas))}${row('Caixa com o agente (fora das casas)',rs(f.caixa),f.caixa<-0.004?'neg':'')}${row('Lucro sacado das casas',rs(f.lucroReal))}${row('Prejuízo recuperado',rs(f.recup))}${row('Comissões descontadas',rs(f.comTot))}${row('Custos',rs(f.custos))}${row('Prejuízo a recuperar',rs(f.carry),f.carry>0.004?'neg':'')}</div></details>`:''}`}
 function vClientes(){const L=clients();const F=L.map(c=>FIN[c.id]).filter(Boolean);const t=k=>F.reduce((s,f)=>s+f[k],0);
   $('#main').innerHTML=`<div class="sec" style="margin-top:0"><h1>Clientes</h1>${isA()?'<a class="btn sm" href="#equipe">+ Cadastrar cliente</a>':''}</div>
    <p class="sub">${isG()?'Sua carteira.':'Todos os clientes da mesa.'}</p>
@@ -628,14 +707,14 @@ function vClientes(){const L=clients();const F=L.map(c=>FIN[c.id]).filter(Boolea
 function vCliente(cid){const c=U(cid);if(!c||(!isA()&&!(c.agentIds||[]).includes(ME.id))){location.hash='#clientes';return}
   const f=FIN[cid];
   $('#main').innerHTML=`<p><a href="#clientes" class="hint">← Clientes</a></p><h1>${esc(c.name)}</h1><p class="sub">${c.phone?esc(c.phone)+' · ':''}Agente${(c.agentIds||[]).length>1?'s':''}: ${(c.agentIds||[]).map(uname).join(', ')||'—'} · Telegram ${c.tg?.chat?'conectado':'não conectado'}</p>
-   <div class="bar">${[['aporte','+ Aporte'],['deposito','+ Depósito'],['saque','+ Saque'],['custo','+ Custo'],['retirada','+ Devolução'],['ajuste','+ Ajuste']].map(([k,n])=>`<button class="btn sm" data-led="${k}">${n}</button>`).join('')}<button class="btn sm pri" id="nacc">+ Conta</button></div>
+   <div class="acts">${[['aporte','+ Aporte'],['deposito','+ Depósito'],['saque','+ Saque'],['custo','+ Custo'],['retirada','+ Devolução'],['ajuste','+ Ajuste']].map(([k,n])=>`<button class="btn sm" data-led="${k}">${n}</button>`).join('')}<button class="btn sm pri" id="nacc">+ Conta</button></div>
    ${finKPIs(f,true)}
    <div class="sec"><h2>Contas</h2></div>${accTable(Object.values(f.acc).map(a=>ACC(a.id)).filter(Boolean),false)}
    <div class="sec"><h2>Extrato</h2><span class="hint">mais recente primeiro</span></div>${extratoTable(cid,true)}
    <div class="sec"><h2>Apostas</h2></div>${allocTableC(cid)}`;
   $$('[data-led]').forEach(b=>b.onclick=()=>ledModal(cid,b.dataset.led));$('#nacc').onclick=()=>accModal(cid)}
 function accTable(accs,showClient){if(!accs.length)return'<div class="empty">Nenhuma conta.</div>';
-  return`<div class="scroll"><table class="stack"><thead><tr>${showClient?'<th>Cliente</th>':''}<th>Casa</th><th>Titular</th><th>Aparelho / chip</th><th>Status</th><th class="n">Depositado</th><th class="n">Sacado</th><th class="n">Resultado</th><th class="n">Em jogo</th><th class="n">Saldo livre</th></tr></thead><tbody>${
+  return`<div class="scroll"><table class="rows"><thead><tr>${showClient?'<th data-r="nl">Cliente</th>':''}<th data-r="t">Casa</th><th>Titular</th><th data-r="nl">Aparelho / chip</th><th data-r="nl">Status</th><th class="n" data-r="x">Depositado</th><th class="n" data-r="x">Sacado</th><th class="n">Resultado</th><th class="n">Em jogo</th><th class="n" data-r="a">Saldo livre</th></tr></thead><tbody>${
    accs.sort((a,b)=>(a.status==='encerrada')-(b.status==='encerrada')||a.house.localeCompare(b.house)).map(a=>{const x=FIN[a.clientId]?.acc[a.id]||{},p=PRIV(a.id),ph=D.phones.find(z=>z.id===p.phoneId),ch=D.chips.find(z=>z.id===p.chipId);
     return`<tr class="click" data-acc="${a.id}">${showClient?`<td>${esc(uname(a.clientId))}</td>`:''}<td><b>${esc(accName(a))}</b></td><td>${esc(p.owner||'—')}</td><td>${esc([ph?.nick,ch?.number].filter(Boolean).join(' · ')||'—')}</td>
      <td>${a.status==='encerrada'?`<span class="tag t-void">encerrada${a.closeWhy?' · '+esc(a.closeWhy):''}</span>`:a.limited?'<span class="tag t-warn">limitada</span>':'<span class="tag t-ok">ativa</span>'}</td>
@@ -647,7 +726,7 @@ function extratoRows(cid){const f=FIN[cid];const rows=[];
   for(const e of f.evs.filter(e=>e.k==='perda'))rows.push({t:e.t,txt:`Prejuízo da conta encerrada · ${accName(ACC(e.acc))}`,v:null,info:rs(e.v),note:'Capital que não voltou; será recuperado antes de nova comissão'});
   return rows.sort((a,b)=>b.t-a.t)}
 function extratoTable(cid,staff){const rows=extratoRows(cid);if(!rows.length)return'<div class="empty">Sem movimentações.</div>';
-  return`<div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Movimento</th><th class="n">Valor</th><th>Detalhe</th>${staff?'<th></th>':''}</tr></thead><tbody>${rows.map(r=>`<tr${r.void?' class="void"':''}><td>${dtBR(r.t)}</td><td><b>${esc(r.txt)}</b>${r.void?` <span class="tag t-void">estornado</span>`:''}</td>
+  return`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Data</th><th data-r="t">Movimento</th><th class="n" data-r="a">Valor</th><th data-r="nl full">Detalhe</th>${staff?'<th></th>':''}</tr></thead><tbody>${rows.map(r=>`<tr${r.void?' class="void"':''}><td>${dtBR(r.t)}</td><td><b>${esc(r.txt)}</b>${r.void?` <span class="tag t-void">estornado</span>`:''}</td>
    <td class="n ${r.v==null?'neg':''}">${r.v==null?r.info:(r.l&&['deposito','saque'].includes(r.l.type)?'':sg(r.v))+rs(r.v)}</td><td class="hint">${esc(r.note||'')}${r.by&&staff?`${r.note?" · ":""}por ${esc(uname(r.by))}`:''}${r.void&&r.l.voidWhy?` · estorno: ${esc(r.l.voidWhy)}`:''}</td>
    ${staff?`<td>${r.l&&!r.void?`<button class="btn ghost sm" data-void="${r.l.id}">Estornar</button>`:''}</td>`:''}</tr>`).join('')}</tbody></table></div>
    <p class="hint">Depósitos e saques movem dinheiro entre o caixa e as casas. A divisão de lucro acontece só quando um saque tem lucro novo.</p>`}
@@ -656,7 +735,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-void
   await save([{op:'update',c:'ledger',id:l.id,v:{void:true,voidWhy:why,voidBy:ME.id,voidAt:Date.now()}}],'Lançamento estornado')});
 function allocTableC(cid){const L=D.allocs.filter(a=>a.clientId===cid).map(a=>({a,b:D.bets.find(x=>x.id===a.betId)})).filter(x=>x.b).sort((x,y)=>byDesc(x.b,y.b)).slice(0,60);
   if(!L.length)return'<div class="empty">Nenhuma aposta ainda.</div>';
-  return`<div class="scroll"><table class="stack"><thead><tr><th>Jogo</th><th>Aposta</th><th>Conta</th><th class="n">Valor</th><th class="n">Odd</th><th>Status</th><th class="n">Lucro</th></tr></thead><tbody>${L.map(({a,b})=>`<tr class="click" data-bet="${b.id}"><td>${dBR(b.date)} ${esc(b.time)}</td><td><b>${esc(betTitle(b))}</b></td><td>${esc(accName(ACC(a.accountId))||a.house)}</td><td class="n">${rs(a.stake)}</td><td class="n">${b.kind==='system'?'—':odd(a.odds)}</td><td>${tagRes(allocOn(a)?a.result:'canceled')}</td><td class="n ${cls(allocPL(a))}">${allocDone(a)?brl(allocPL(a)):''}</td></tr>`).join('')}</tbody></table></div>`}
+  return`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Jogo</th><th data-r="t">Aposta</th><th data-r="nl">Conta</th><th class="n">Valor</th><th class="n">Odd</th><th data-r="nl">Status</th><th class="n" data-r="a">Lucro</th></tr></thead><tbody>${L.map(({a,b})=>`<tr class="click" data-bet="${b.id}"><td>${dBR(b.date)} ${esc(b.time)}</td><td><b>${esc(betTitle(b))}</b></td><td>${esc(accName(ACC(a.accountId))||a.house)}</td><td class="n">${rs(a.stake)}</td><td class="n">${b.kind==='system'?'—':odd(a.odds)}</td><td>${tagRes(allocOn(a)?a.result:'canceled')}</td><td class="n ${cls(allocPL(a))}">${allocDone(a)?brl(allocPL(a)):''}</td></tr>`).join('')}</tbody></table></div>`}
 
 /* ---- lançamento no extrato ---- */
 function ledModal(cid,type,accId){const c=U(cid);const accs=D.accounts.filter(a=>a.clientId===cid&&(a.status!=='encerrada'||type==='saque'||type==='ajuste'));
@@ -724,9 +803,9 @@ function vAparelhos(){const mine=x=>isA()||x.agentId===ME.id;const P=D.phones.fi
   const accOf=(k,id)=>D.accpriv.filter(p=>p[k]===id).map(p=>ACC(p.id)).filter(a=>a&&a.status!=='encerrada');
   $('#main').innerHTML=`<h1>Aparelhos e chips</h1><p class="sub">Organize qual celular e qual chip está em cada conta.</p>
    <div class="sec"><h2>Celulares</h2><button class="btn sm pri" id="np">+ Celular</button></div>
-   ${P.length?`<div class="scroll"><table class="stack"><thead><tr><th>Apelido</th><th>Modelo</th><th>Status</th><th>Chips</th><th>Contas abertas</th><th>Obs.</th></tr></thead><tbody>${P.map(p=>{const a=accOf('phoneId',p.id);return`<tr class="click" data-ph="${p.id}"><td><b>${esc(p.nick||'—')}</b></td><td>${esc(p.model)}</td><td><span class="tag ${p.status==='Em uso'?'t-ok':'t-void'}">${esc(p.status||'—')}</span></td><td>${C.filter(c=>c.phoneId===p.id).map(c=>esc(c.number)).join(', ')||'—'}</td><td>${a.map(x=>esc(uname(x.clientId)+' · '+accName(x))).join('<br>')||'—'}</td><td class="hint">${esc(p.notes||'')}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nenhum celular cadastrado.</div>'}
+   ${P.length?`<div class="scroll"><table class="rows"><thead><tr><th data-r="t">Apelido</th><th data-r="nl">Modelo</th><th data-r="a">Status</th><th>Chips</th><th>Contas abertas</th><th>Obs.</th></tr></thead><tbody>${P.map(p=>{const a=accOf('phoneId',p.id);return`<tr class="click" data-ph="${p.id}"><td><b>${esc(p.nick||'—')}</b></td><td>${esc(p.model)}</td><td><span class="tag ${p.status==='Em uso'?'t-ok':'t-void'}">${esc(p.status||'—')}</span></td><td>${C.filter(c=>c.phoneId===p.id).map(c=>esc(c.number)).join(', ')||'—'}</td><td>${a.map(x=>esc(uname(x.clientId)+' · '+accName(x))).join('<br>')||'—'}</td><td class="hint">${esc(p.notes||'')}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nenhum celular cadastrado.</div>'}
    <div class="sec"><h2>Chips</h2><button class="btn sm pri" id="nc">+ Chip</button></div>
-   ${C.length?`<div class="scroll"><table class="stack"><thead><tr><th>Número</th><th>Operadora</th><th>Celular</th><th>Status</th><th>Contas abertas</th><th>Obs.</th></tr></thead><tbody>${C.map(c=>{const a=accOf('chipId',c.id);return`<tr class="click" data-ch="${c.id}"><td><b>${esc(c.number)}</b></td><td>${esc(c.carrier)}</td><td>${esc(D.phones.find(p=>p.id===c.phoneId)?.nick||'—')}</td><td><span class="tag ${c.status==='Em uso'?'t-ok':'t-void'}">${esc(c.status||'—')}</span></td><td>${a.map(x=>esc(uname(x.clientId)+' · '+accName(x))).join('<br>')||'—'}</td><td class="hint">${esc(c.notes||'')}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nenhum chip cadastrado.</div>'}
+   ${C.length?`<div class="scroll"><table class="rows"><thead><tr><th data-r="t">Número</th><th data-r="nl">Operadora</th><th>Celular</th><th data-r="a">Status</th><th>Contas abertas</th><th>Obs.</th></tr></thead><tbody>${C.map(c=>{const a=accOf('chipId',c.id);return`<tr class="click" data-ch="${c.id}"><td><b>${esc(c.number)}</b></td><td>${esc(c.carrier)}</td><td>${esc(D.phones.find(p=>p.id===c.phoneId)?.nick||'—')}</td><td><span class="tag ${c.status==='Em uso'?'t-ok':'t-void'}">${esc(c.status||'—')}</span></td><td>${a.map(x=>esc(uname(x.clientId)+' · '+accName(x))).join('<br>')||'—'}</td><td class="hint">${esc(c.notes||'')}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nenhum chip cadastrado.</div>'}
    <p class="hint">Gastos com celular e chip entram no extrato do cliente pelo botão "+ Custo".</p>`;
   $('#np').onclick=()=>devModal('phones');$('#nc').onclick=()=>devModal('chips');
   $$('[data-ph]').forEach(r=>r.onclick=()=>devModal('phones',r.dataset.ph));$$('[data-ch]').forEach(r=>r.onclick=()=>devModal('chips',r.dataset.ch))}
@@ -750,13 +829,13 @@ function vComissoes(){const evs=[];for(const c of clients())for(const e of FIN[c
     const ids=Object.keys(tot).filter(k=>isA()||k===ME.id).sort((a,b)=>(U(a)?.role==='admin'?0:1)-(U(b)?.role==='admin'?0:1));
     $('#ck').innerHTML=`<div class="kp">${isA()?kpi('Lucro sacado',rs(lucro),`${rs(base)} gerou comissão`)+kpi('Parte dos clientes',rs(cli+lucro-base)):''}${ids.map(k=>kpi(isA()?esc(uname(k)):'Sua comissão',rs(tot[k]),isA()?(U(k)?.role==='admin'?'sócio':'agente'):'',''+'',k===ME.id&&isG())).join('')||kpi('Comissões','R$ 0,00','nenhum saque com lucro')}</div>`;
     const cols=isA()?[...new Set(L.flatMap(e=>Object.keys(e.parts)))].sort((a,b)=>(U(a)?.role==='admin'?0:1)-(U(b)?.role==='admin'?0:1)):[ME.id];
-    $('#ct').innerHTML=L.length?`<div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Cliente</th><th>Conta</th><th class="n">Lucro do saque</th><th class="n">Recuperou</th><th class="n">Base</th><th class="n">Cliente</th>${cols.map(k=>`<th class="n">${esc(isA()?uname(k):'Você')}</th>`).join('')}</tr></thead><tbody>${L.map(e=>`<tr><td>${dtBR(e.t)}</td><td>${esc(uname(e.cid))}</td><td>${esc(accName(ACC(e.acc)))}</td><td class="n">${rs(e.lucro)}</td><td class="n">${e.rec>0.004?rs(e.rec):'—'}</td><td class="n">${rs(e.base)}</td><td class="n">${rs(e.cli)}</td>${cols.map(k=>`<td class="n">${e.parts[k]?rs(e.parts[k]):'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nenhum saque com lucro neste período.</div>'};
+    $('#ct').innerHTML=L.length?`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Data</th><th data-r="t">Cliente</th><th data-r="nl">Conta</th><th class="n" data-r="a">Lucro do saque</th><th class="n">Recuperou</th><th class="n">Base</th><th class="n">Cliente</th>${cols.map(k=>`<th class="n">${esc(isA()?uname(k):'Você')}</th>`).join('')}</tr></thead><tbody>${L.map(e=>`<tr><td>${dtBR(e.t)}</td><td>${esc(uname(e.cid))}</td><td>${esc(accName(ACC(e.acc)))}</td><td class="n">${rs(e.lucro)}</td><td class="n">${e.rec>0.004?rs(e.rec):'—'}</td><td class="n">${rs(e.base)}</td><td class="n">${rs(e.cli)}</td>${cols.map(k=>`<td class="n">${e.parts[k]?rs(e.parts[k]):'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nenhum saque com lucro neste período.</div>'};
   $('#cp').onchange=e=>{CMP=e.target.value;draw()};draw()}
 
 /* ---- equipe (admin) ---- */
 function vEquipe(){const L=[...D.users].sort((a,b)=>({admin:0,agent:1,client:2}[a.role]-{admin:0,agent:1,client:2}[b.role])||a.name.localeCompare(b.name));
   $('#main').innerHTML=`<div class="sec" style="margin-top:0"><h1>Equipe e clientes</h1><button class="btn pri" id="nu">+ Novo usuário</button></div><p class="sub">Cada pessoa entra com usuário e senha. Administradores lançam apostas; agentes cuidam dos clientes e das contas; clientes só acompanham.</p>
-   <div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>Nome</th><th>Usuário</th><th>Tipo</th><th>Telefone</th><th>Agentes</th><th>Telegram</th><th>Status</th></tr></thead><tbody>${L.map(u=>`<tr class="click" data-u="${u.id}"><td><b>${esc(u.name)}</b></td><td>${esc(u.username)}</td><td>${ROLE[u.role]}</td><td>${esc(u.phone||'')}</td><td>${u.role==='client'?esc((u.agentIds||[]).map(uname).join(', ')||'—'):''}</td><td>${u.tg?.chat?'<span class="tag t-ok">conectado</span>':'—'}</td><td>${u.active===false?'<span class="tag t-void">desativado</span>':'<span class="tag t-ok">ativo</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+   <div class="scroll" style="margin-top:14px"><table class="rows"><thead><tr><th data-r="t">Nome</th><th>Usuário</th><th data-r="nl">Tipo</th><th data-r="nl">Telefone</th><th>Agentes</th><th>Telegram</th><th data-r="a">Status</th></tr></thead><tbody>${L.map(u=>`<tr class="click" data-u="${u.id}"><td><b>${esc(u.name)}</b></td><td>${esc(u.username)}</td><td>${ROLE[u.role]}</td><td>${esc(u.phone||'')}</td><td>${u.role==='client'?esc((u.agentIds||[]).map(uname).join(', ')||'—'):''}</td><td>${u.tg?.chat?'<span class="tag t-ok">conectado</span>':'—'}</td><td>${u.active===false?'<span class="tag t-void">desativado</span>':'<span class="tag t-ok">ativo</span>'}</td></tr>`).join('')}</tbody></table></div>`;
   $('#nu').onclick=()=>userModal();$$('[data-u]').forEach(r=>r.onclick=()=>userModal(r.dataset.u))}
 function userModal(id){const u=id?U(id):{role:'client',agentIds:[],active:true};const ags=agentsAll();
   openModal(`<div class="mh"><h2>${id?esc(u.name):'Novo usuário'}</h2><button class="btn ghost" data-close>Fechar</button></div><form id="uf" class="grid">
