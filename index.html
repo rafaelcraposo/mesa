@@ -458,7 +458,7 @@ function listen(){stopListen();listenGen++;const parts={};const q=fb.query,c=n=>
     for(const n of ['allocs','accounts','ledger'])L(n,'mine',q(c(n),w('clientId','==',ME.id)))}
   afterData()}
 function afterData(){if(!ME)return;if(DEMO)ME=D.users.find(u=>u.id===ME.id)||ME;else{const i=D.users.findIndex(u=>u.id===ME.id);if(i>=0)D.users[i]=ME;else D.users.push(ME)}recompute();$('#gate').innerHTML='';$('#nav').hidden=$('#main').hidden=false;
-  $('#who').innerHTML=`<div class="nm"><b>${esc(ME.name)}</b><span>${ROLE[ME.role]}</span></div><button class="out" id="logout">Sair</button>`;$('#logout').onclick=()=>DEMO?location.search='':fb.signOut(AU);render()}
+  $('#who').innerHTML=`<div class="nm"><b>${esc(ME.name)}</b><span>${ROLE[ME.role]}</span></div><button class="out" id="logout">Sair</button>`;$('#logout').onclick=()=>DEMO?toast('Na demonstração não tem login: use "Ver como" no topo para trocar de pessoa'):fb.signOut(AU);render()}
 
 /* ================= NAVEGAÇÃO ================= */
 const sv=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
