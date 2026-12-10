@@ -1,6 +1,7 @@
 // Serviço do Telegram da Mesa (Cloudflare Worker)
 // Configuração no Cloudflare: segredo BOT_TOKEN, variável PROJECT_ID, KV ligado com o nome KV.
 // Depois de publicar, abra uma vez:  https://<seu-worker>/setup
+const SITE = 'https://rafaelcraposo.github.io/mesa/';
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', ...CORS } });
 const tg = (env, method, body) => fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
@@ -38,7 +39,8 @@ export default {
         if (code && m.contact.user_id === m.from.id) {
           await env.KV.put('code:' + code, JSON.stringify({ chat, phone: m.contact.phone_number, name: [m.from.first_name, m.from.last_name].filter(Boolean).join(' ') }), { expirationTtl: 1800 });
           await env.KV.delete('pend:' + chat);
-          await tg(env, 'sendMessage', { chat_id: chat, text: '✅ Pronto! Volte para o site da Mesa para concluir.', reply_markup: { remove_keyboard: true } });
+          await tg(env, 'sendMessage', { chat_id: chat, text: '✅ Número recebido.', reply_markup: { remove_keyboard: true } });
+          await tg(env, 'sendMessage', { chat_id: chat, text: 'Toque no botão para concluir no site da Mesa:', reply_markup: { inline_keyboard: [[{ text: 'Concluir no site da Mesa', url: SITE + '?tg=' + code + '#notif' }]] } });
         } else await tg(env, 'sendMessage', { chat_id: chat, text: 'Compartilhe o seu próprio número, depois de tocar em Conectar Telegram no site.', reply_markup: { remove_keyboard: true } });
       } else if (/^\/start/.test(m.text || '')) {
         await tg(env, 'sendMessage', { chat_id: chat, text: 'Para receber avisos, entre no site da Mesa, vá em Notificações e toque em "Conectar Telegram".' });

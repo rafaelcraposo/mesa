@@ -216,7 +216,10 @@ function vNotif(){const t=ME.tg||{},p=ME.prefs||{};const ready=S.worker&&S.bot;
     window.open(`https://t.me/${S.bot}?start=${code}`,'_blank');vNotif();tgWatch()})}
 /* conexão do Telegram: o código fica guardado no aparelho por 30 min, então funciona mesmo se a página recarregar ou fechar */
 const TGK='mesa_tgcode';
-function tgPending(){try{const v=JSON.parse(localStorage.getItem(TGK)||'null');if(v&&v.uid===ME?.id&&Date.now()-v.at<30*60e3&&!ME.tg?.chat)return v;if(v&&(ME?.tg?.chat||Date.now()-v.at>=30*60e3))localStorage.removeItem(TGK)}catch{}return null}
+/* veio do botão do Telegram (?tg=código): guarda o código para concluir assim que a pessoa estiver logada */
+(()=>{const q=new URLSearchParams(location.search).get('tg');if(q&&/^[a-f0-9]{16,64}$/i.test(q)){try{localStorage.setItem(TGK,JSON.stringify({code:q,uid:'*',at:Date.now()}))}catch{}
+  const u=new URL(location.href);u.searchParams.delete('tg');history.replaceState(null,'',u.toString())}})();
+function tgPending(){try{const v=JSON.parse(localStorage.getItem(TGK)||'null');if(v&&(v.uid===ME?.id||v.uid==='*')&&Date.now()-v.at<30*60e3&&!ME.tg?.chat)return v;if(v&&(ME?.tg?.chat||Date.now()-v.at>=30*60e3))localStorage.removeItem(TGK)}catch{}return null}
 let tgBusy=false;
 async function tgClaim(manual){const v=tgPending();if(!v||tgBusy||DEMO)return;tgBusy=true;
   try{const r=await fetch(S.worker.replace(/\/$/,'')+'/claim?code='+v.code,{cache:'no-store'});const j=r.ok?await r.json():{};
