@@ -116,8 +116,8 @@ function onFormInput(e){const t=e.target;if(!F||!t.isConnected||fBusy)return;if(
     const sp=legSport(l),tp=subType(sp,legMarket(l),legSub(l));
     if(k==='player'&&tp==='pick'){const tm=[l.ta.trim(),l.tb.trim()];l.opp=t.value===tm[0]?tm[1]:t.value===tm[1]?tm[0]:''}
     if((k==='ta'||k==='tb')&&(tp==='pick'||tp==='team')){l.player='';l.opp=''}
-    const structural=['sport','market','sub','player'].includes(k)||(k==='ta'||k==='tb')&&e.type==='change'||e.type==='change'&&/X$/.test(k);
-    if(structural){const pos=scrollY;const box=t.closest('.draft');fBusy=true;try{box.outerHTML=legHTML(l,+t.dataset.l)}finally{fBusy=false}scrollTo(0,pos);if(F.kind==='system'||F.kind==='multiple')upMulti()}
+    const structural=['sport','market','sub'].includes(k)||k==='player'&&t.tagName==='SELECT'||(k==='ta'||k==='tb')&&e.type==='change'&&(tp==='pick'||tp==='team')||e.type==='change'&&/X$/.test(k);
+    if(structural){const pos=scrollY;const box=t.closest('.draft');const ae=document.activeElement,fk=ae&&box.contains(ae)&&ae!==t?ae.dataset.k:null,fs=fk&&ae.selectionStart!=null?ae.selectionStart:null;fBusy=true;try{box.outerHTML=legHTML(l,+t.dataset.l)}finally{fBusy=false}scrollTo(0,pos);if(fk){const nf=$(`#legs [data-l="${t.dataset.l}"][data-k="${fk}"]`);if(nf){nf.focus({preventScroll:true});if(fs!=null)try{nf.setSelectionRange(fs,fs)}catch(_){}}}if(F.kind==='system'||F.kind==='multiple')upMulti()}
     else if(e.type==='change'||k==='odds'||k==='line'){const box=t.closest('.draft'),h=box.querySelector('.hint b'),fl=fullLeg(l),sb=legSub(l);if(h&&sb)h.textContent=legName(fl);if(k==='odds')upMulti()}
     return}
   if(t.dataset.a){const x=F.al[t.dataset.a];if(t.dataset.ak==='on')x.on=t.checked;else{x.stake=t.value;x.m=true}
