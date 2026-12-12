@@ -95,7 +95,7 @@ function accModal(cid,id){const c=U(cid),a=id?ACC(id):null,p=id?PRIV(id):{};cons
      <p>Antes de encerrar, registre o último saque (se houver). Capital que ainda não voltou desta conta: <b>${rs(x?.cap||0)}</b>. Esse valor entra como <b>prejuízo a recuperar</b> do cliente.</p>
      <p class="hint">Se depois a casa liberar o dinheiro, registre o saque normalmente: ele recupera o prejuízo.</p>
      <form id="cf" class="grid">${fld('Motivo',`<select name="why">${opt(['Limitada','Bloqueada','Outro'],'Limitada')}</select>`)}${fld('Data',inp('date',today(),'date'))}<div class="row wide"><button class="btn dng">Encerrar conta</button></div></form>`);
-    $('#cf').onsubmit=async e=>{e.preventDefault();const cf=$('#cf');const dt=Date.parse(val(cf,'date')+'T'+nowHM());
+    $('#cf').onsubmit=async e=>{e.preventDefault();const cf=$('#cf');const dd=val(cf,'date')||today();const dt=dd===today()?Date.now():Date.parse(dd+'T23:59:59');/* encerra depois de tudo que foi lançado no dia */
       if(await save([{op:'update',c:'accounts',id,v:{status:'encerrada',closedAt:isFinite(dt)?dt:Date.now(),closeWhy:val(cf,'why'),closedBy:ME.id}}],'Conta encerrada'))closeModal()}})}
 let CF={st:'open',q:''};
 function vContas(){const all=D.accounts.filter(a=>isA()||(a.agentIds||[]).includes(ME.id));
