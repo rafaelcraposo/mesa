@@ -16,6 +16,11 @@ service cloud.firestore {
       allow read: if true;
       allow create: if request.auth != null && request.resource.data.uid == uid();
     }
+    match /pending/{id} {
+      allow get: if request.auth != null && uid() == id;
+      allow read, delete: if admin();
+      allow create, update: if request.auth != null && uid() == id && request.resource.data.email == request.auth.token.email;
+    }
     match /meta/settings {
       allow read: if signed();
       allow write: if admin();

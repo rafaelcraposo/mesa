@@ -40,9 +40,9 @@ function openAccs(cid,house){return D.accounts.filter(a=>a.clientId===cid&&a.sta
 function buildAllocs(d,prev){return D.users.filter(u=>u.role==='client'&&u.active!==false).sort((a,b)=>a.name.localeCompare(b.name)).map(c=>{
   const p=prev.find(x=>x.cid===c.id)||{};const accs=openAccs(c.id,d.book);const acc=accs.some(a=>a.id===p.acc)?p.acc:(accs[0]?.id||'');
   const banca=FIN[c.id]?.banca||0;const units=p.mU?p.units:d.units;
-  const stake=p.mS?p.stake:stakeFor(banca,units,d.kind,d.sysN,S);
+  const sug=stakeFor(banca,units,d.kind,d.sysN,S);const stake=p.mS?p.stake:'';
   const auto=!!acc&&banca>0&&!accs.find(a=>a.id===acc)?.limited;const on=p.mOn?(p.on&&!!acc):auto;
-  return{cid:c.id,acc,on,units,stake,odds:p.mO?p.odds:d.odds,line:p.mL?p.line:d.line,mU:p.mU,mS:p.mS,mO:p.mO,mL:p.mL,mOn:p.mOn}})}
+  return{cid:c.id,acc,on,units,stake,sug,odds:p.mO?p.odds:d.odds,line:p.mL?p.line:d.line,mU:p.mU,mS:p.mS,mO:p.mO,mL:p.mL,mOn:p.mOn}})}
 const DF=[['raw','Nome da aposta (como você escreveu)','text',1],['date','Data do jogo','date'],['time','Hora','time'],['sport','Esporte','sport'],['book','Casa','book'],['event','Partida','text'],['player','Jogador / time','text'],['opp','Contra','text'],['market','Mercado','text'],['sub','Tipo de aposta','text'],['line','Linha / handicap','text'],['maps','Mapas / período','text'],['odds','Odd','num'],['units','Unidades (todos)','num'],['note','Notas','text']];
 const SF=[['raw','Nome do sistema','text',1],['date','Data do jogo','date'],['time','Hora','time'],['sport','Esporte','sport'],['book','Casa','book'],['sysK','Acertos (ex.: 3)','num'],['sysN','Apostas no sistema (ex.: 7)','num'],['units','Unidades (todos)','num'],['note','Notas','text']];
 function bfield([k,lab,t,wide],v,attr){let i;
@@ -55,10 +55,11 @@ function allocTable(d,i){const rows=d.allocs.map((a,j)=>{const c=U(a.cid),f=FIN[
     <td><b>${esc(c?.name)}</b><div class="hint">banca ${rs(f.banca||0)}</div></td>
     <td>${accs.length?`<select data-i="${i}" data-j="${j}" data-a="acc">${opt(accs.map(x=>[x.id,accName(x)+(x.limited?' (limitada)':'')]),a.acc)}</select><div class="hint${warn?' neg':''}">livre ${rs(A?.saldo||0)}${warn?' · saldo insuficiente':''}</div>`:'<span class="hint">sem conta nesta casa</span>'}</td>
     <td><input class="w" data-i="${i}" data-j="${j}" data-a="units" inputmode="decimal" value="${esc(a.units)}"></td>
-    <td><input class="w" data-i="${i}" data-j="${j}" data-a="stake" inputmode="decimal" value="${esc(a.stake)}"></td>
+    <td><input class="w" data-i="${i}" data-j="${j}" data-a="stake" inputmode="decimal" value="${esc(a.stake)}" placeholder="${a.sug}"></td>
     ${d.kind==='system'?'':`<td><input class="w" data-i="${i}" data-j="${j}" data-a="odds" inputmode="decimal" value="${esc(a.odds)}"></td><td><input class="w" data-i="${i}" data-j="${j}" data-a="line" value="${esc(a.line)}"></td>`}</tr>`}).join('');
-  const on=d.allocs.filter(a=>a.on),tot=on.reduce((s,a)=>s+num(a.stake),0);
-  return`<details class="dist" data-i="${i}" ${d.open?'open':''}><summary>Distribuição: ${on.length} cliente${on.length===1?'':'s'} · ${rs(tot)}</summary>
+  const on=d.allocs.filter(a=>a.on),tot=on.reduce((s,a)=>s+num(a.stake),0),miss=on.filter(a=>String(a.stake).trim()==='').length;
+  return`<details class="dist" data-i="${i}" ${d.open||miss?'open':''}><summary>Distribuição: ${on.length} cliente${on.length===1?'':'s'} · ${rs(tot)}${miss?` · <span class="neg">falta o valor de ${miss}</span>`:''}</summary>
+   <div class="row" style="margin:6px 0 10px"><span class="hint" style="flex:1">Digite em R$ quanto foi apostado de verdade em cada conta. Em cinza, o valor planejado.</span>${miss?`<button type="button" class="btn sm" data-fill="${i}">Usar valores planejados</button>`:''}</div>
    <div class="scroll"><table class="alloc"><thead><tr><th></th><th>Cliente</th><th>Conta</th><th>Unid.</th><th>R$</th>${d.kind==='system'?'':'<th>Odd</th><th>Linha</th>'}</tr></thead><tbody>${rows||'<tr><td colspan="7" class="empty">Nenhum cliente cadastrado</td></tr>'}</tbody></table></div>
    <p class="hint">Unidade: ${d.kind==='system'?`${String(S.unitSys).replace('.',',')}% da banca por aposta do sistema`:`${String(S.unitSimple).replace('.',',')}% da banca`}. Odd e linha podem ser diferentes por conta; desmarque quem fica de fora.</p></details>`}
 function rDrafts(){const el=$('#drafts');if(!el)return;
@@ -75,15 +76,18 @@ function onDraftInput(e){const t=e.target,i=+t.dataset.i;const d=drafts[i];if(!d
     return}
   if(t.dataset.a){const a=d.allocs[+t.dataset.j],k=t.dataset.a;
     if(k==='on'){a.on=t.checked;a.mOn=true}else if(k==='acc')a.acc=t.value;
-    else if(k==='units'){a.units=num(t.value);a.mU=true;if(!a.mS){a.stake=stakeFor(FIN[a.cid]?.banca||0,a.units,d.kind,d.sysN,S)}}
-    else if(k==='stake'){a.stake=num(t.value);a.mS=true}else if(k==='odds'){a.odds=num(t.value);a.mO=true}else if(k==='line'){a.line=t.value;a.mL=true}
+    else if(k==='units'){a.units=num(t.value);a.mU=true;a.sug=stakeFor(FIN[a.cid]?.banca||0,a.units,d.kind,d.sysN,S)}
+    else if(k==='stake'){a.stake=t.value.trim()===''?'':num(t.value);a.mS=a.stake!==''}else if(k==='odds'){a.odds=num(t.value);a.mO=true}else if(k==='line'){a.line=t.value;a.mL=true}
     if(e.type==='change'){const det=t.closest('details.dist');const y=scrollY;det.outerHTML=allocTable(d,i);const nd=document.querySelector(`.draft[data-i="${i}"] details.dist`);nd.ontoggle=function(){if(drafts.includes(d))d.open=this.open};scrollTo(0,y)}}}
 document.addEventListener('input',e=>{if(e.target.closest('#drafts'))onDraftInput(e)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fill]');if(!b)return;e.preventDefault();const d=drafts[+b.dataset.fill];if(!d)return;for(const a of d.allocs)if(a.on&&String(a.stake).trim()===''){a.stake=a.sug;a.mS=true}rDrafts()});
 document.addEventListener('change',e=>{if(e.target.closest('#drafts'))onDraftInput(e)});
 async function saveDrafts(){const ops=[],msgs=[],now=Date.now();
   for(const [i,d] of drafts.entries()){const on=d.allocs.filter(a=>a.on&&a.acc&&num(a.stake)>0);
     if(d.kind!=='system'&&!(num(d.odds)>1)){toast(`Aposta ${i+1}: falta a odd`);return}
     if(d.kind==='system'&&!(num(d.sysN)>0)){toast('Sistema: informe quantas apostas tem');return}
+    const miss=d.allocs.filter(a=>a.on&&a.acc&&String(a.stake).trim()==='');
+    if(miss.length){d.open=true;rDrafts();toast(`Aposta ${i+1}: falta o valor apostado de ${miss.map(a=>uname(a.cid)).join(', ')}`);return}
     if(!on.length){toast(`Aposta ${i+1}: nenhum cliente marcado`);return}
     if(d.kind!=='system'&&on.some(a=>!(num(a.odds)>1))){toast(`Aposta ${i+1}: algum cliente está sem odd`);return}}
   const created=[];

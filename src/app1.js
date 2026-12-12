@@ -47,7 +47,7 @@ const fld=(lab,inner,wide)=>`<label class="f${wide?' wide':''}">${lab}${inner}</
 const inp=(name,v,type='text',extra='')=>`<input name="${name}" type="${type}" value="${esc(v??'')}" ${type==='num'?'inputmode="decimal"':''} ${extra}>`.replace('type="num"','type="text"');
 
 /* ================= ESTADO ================= */
-let D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};
+let D={pending:[],users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};
 let S={books:['Bet365','Betano','Superbet','1win','Thunderpick'],book:'Bet365',sport:'CS2',unitSimple:1.5,unitSys:1,worker:'https://mesa-tg.rafaelcoutinhoraposo.workers.dev',bot:'SilvioBorbaBot'};
 let ME=null,bets=[],FIN={},drafts=[];
 const isA=()=>ME?.role==='admin',isG=()=>ME?.role==='agent',isC=()=>ME?.role==='client',isStaff=()=>isA()||isG();
@@ -99,10 +99,12 @@ async function boot(){
   secAuth=auth.getAuth(app.initializeApp(FB,'sec'));
   let meUnsub=null;
   auth.onAuthStateChanged(AU,async user=>{stopListen();if(meUnsub){meUnsub();meUnsub=null}
-    if(!user){ME=null;D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};FIN={};drafts=[];closeModal();$('#main').innerHTML='';showLogin();return}
+    if(!user){ME=null;D={pending:[],users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};FIN={};drafts=[];closeModal();$('#main').innerHTML='';showLogin();return}
     $('#gate').innerHTML='<div class="empty">Carregando…</div>';
     meUnsub=fb.onSnapshot(fb.doc(FS,'users',user.uid),{includeMetadataChanges:true},s=>{if(s.metadata.hasPendingWrites||AU.currentUser?.uid!==user.uid)return;const was=ME?.role;
-      if(!s.exists()){$('#gate').innerHTML=`<div class="card login"><h2>Usuário sem cadastro</h2><p class="sub">Peça ao administrador para cadastrar você.</p><button class="btn" id="out">Sair</button></div>`;$('#out').onclick=()=>fb.signOut(AU);return}
+      if(!s.exists()){const g=user.providerData.some(p=>p.providerId==='google.com');
+        if(g)fb.setDoc(fb.doc(FS,'pending',user.uid),{email:user.email||'',name:user.displayName||'',at:Date.now()}).catch(()=>{});
+        $('#gate').innerHTML=`<div class="card login"><h2>${g?'Pedido de acesso enviado':'Usuário sem cadastro'}</h2><p class="sub">${g?`A conta Google <b>${esc(user.email)}</b> ainda não está liberada. Peça a um administrador para liberar em <b>Equipe → Pedidos de acesso</b>. Depois é só entrar de novo com o Google.`:'Peça ao administrador para cadastrar você.'}</p><button class="btn" id="out">Sair</button></div>`;$('#out').onclick=()=>fb.signOut(AU);return}
       ME={id:s.id,...s.data()};
       if(ME.active===false){stopListen();$('#gate').innerHTML=`<div class="card login"><h2>Acesso desativado</h2><p class="sub">Fale com o seu agente.</p><button class="btn" id="out">Sair</button></div>`;$('#out').onclick=()=>fb.signOut(AU);$('#main').hidden=$('#nav').hidden=true;return}
       if(was!==ME.role)listen();else afterData()},e=>console.warn(e))})}
@@ -110,7 +112,8 @@ async function showLogin(){$('#nav').hidden=$('#main').hidden=true;$('#who').inn
   let first=false;try{const b=await fb.getDoc(fb.doc(FS,'meta','boot'));first=!b.exists()}catch{}
   $('#gate').innerHTML=`<form class="card login" id="lf"><h1>${first?'Primeiro acesso':'Entrar'}</h1><p class="sub">${first?'Crie o login do administrador principal.':'Acesso restrito a investidores, agentes e administradores.'}</p>
    <div class="grid" style="grid-template-columns:1fr">${first?fld('Seu nome',inp('name','')):''}${fld('Usuário',inp('user','','text','autocomplete="username" autocapitalize="none"'))}${fld('Senha',inp('pass','','password','autocomplete="current-password"'))}</div>
-   <div class="row" style="margin-top:12px"><button class="btn pri">${first?'Criar administrador':'Entrar'}</button></div><p class="hint" id="lerr"></p></form>`;
+   <div class="row" style="margin-top:12px"><button class="btn pri">${first?'Criar administrador':'Entrar'}</button>${first?'':'<button type="button" class="btn" id="gbtn">'+GICO+'Entrar com Google</button>'}</div><p class="hint" id="lerr"></p></form>`;
+  $('#gbtn')?.addEventListener('click',async()=>{$('#lerr').textContent='';try{await fb.signInWithPopup(AU,new fb.GoogleAuthProvider())}catch(er){$('#lerr').textContent=er.code==='auth/popup-blocked'?'O navegador bloqueou a janela do Google. Permita pop-ups para este site e tente de novo.':er.code==='auth/popup-closed-by-user'?'':'Não foi possível entrar com o Google ('+(er.code||er.message)+').'}});
   $('#lf').onsubmit=async e=>{e.preventDefault();const f=$('#lf'),u=val(f,'user'),p=val(f,'pass');$('#lerr').textContent='';
     try{if(first){if(p.length<6)throw{message:'A senha precisa de pelo menos 6 caracteres'};const c=await fb.createUserWithEmailAndPassword(AU,mailOf(u),p);
         const b=fb.writeBatch(FS);b.set(fb.doc(FS,'meta','boot'),{uid:c.user.uid,at:fb.serverTimestamp()});b.set(fb.doc(FS,'users',c.user.uid),{name:val(f,'name')||u,username:u.toLowerCase(),role:'admin',active:true,phone:'',agentIds:[],createdAt:Date.now()});await b.commit()}
@@ -124,14 +127,14 @@ function listen(){stopListen();listenGen++;const parts={};const q=fb.query,c=n=>
     const m=new Map();for(const k in parts[col])for(const x of parts[col][k])m.set(x.id,x);D[col]=[...m.values()];
     for(const x of D[col])if(x.at&&x.at.toMillis)x.at=x.at.toMillis();afterData()},e=>{console.warn(col,key,e);/* tenta de novo: logo após criar o acesso o banco pode recusar por alguns segundos */const gen=listenGen;if(relistenN<6)setTimeout(()=>{if(gen===listenGen&&ME){relistenN++;listen()}},4000)}));
   unsubs.push(fb.onSnapshot(fb.doc(FS,'meta','settings'),s=>{if(s.exists())S={...S,...s.data()};afterData()},()=>{}));
-  if(isA()){for(const n of ['users','bets','allocs','accounts','accpriv','ledger','phones','chips'])L(n,'all',c(n))}
+  if(isA()){L('pending','all',c('pending'));for(const n of ['users','bets','allocs','accounts','accpriv','ledger','phones','chips'])L(n,'all',c(n))}
   else if(isG()){L('users','staff',q(c('users'),w('role','in',['admin','agent'])));L('users','mine',q(c('users'),w('agentIds','array-contains',ME.id)));L('bets','all',c('bets'));
     for(const n of ['allocs','accounts','accpriv','ledger'])L(n,'mine',q(c(n),w('agentIds','array-contains',ME.id)));L('phones','all',c('phones'));L('chips','all',c('chips'))}
   else{L('users','staff',q(c('users'),w('role','in',['admin','agent'])));L('bets','all',c('bets'));
     for(const n of ['allocs','accounts','ledger'])L(n,'mine',q(c(n),w('clientId','==',ME.id)))}
   afterData()}
 function afterData(){if(!ME||(!DEMO&&!AU?.currentUser))return;if(DEMO)ME=D.users.find(u=>u.id===ME.id)||ME;else{const i=D.users.findIndex(u=>u.id===ME.id);if(i>=0)D.users[i]=ME;else D.users.push(ME)}recompute();$('#gate').innerHTML='';$('#nav').hidden=$('#main').hidden=false;
-  $('#who').innerHTML=`<div class="nm"><b>${esc(ME.name)}</b><span>${ROLE[ME.role]}</span></div><button class="out" id="logout">Sair</button>`;if(!tgWatched){tgWatched=true;setTimeout(tgWatch,500)}$('#logout').onclick=()=>DEMO?toast('Na demonstração não tem login: use "Ver como" no topo para trocar de pessoa'):fb.signOut(AU);render()}
+  $('#who').innerHTML=`<button class="nm" id="meacc" style="background:none;border:0;padding:0;text-align:right;cursor:pointer;font:inherit;color:inherit"><b>${esc(ME.name)}</b><span>${ROLE[ME.role]} · minha conta</span></button><button class="out" id="logout">Sair</button>`;$('#meacc').onclick=accountModal;if(!tgWatched){tgWatched=true;setTimeout(tgWatch,500)}$('#logout').onclick=()=>DEMO?toast('Na demonstração não tem login: use "Ver como" no topo para trocar de pessoa'):fb.signOut(AU);render()}
 
 /* ================= NAVEGAÇÃO ================= */
 const sv=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -142,6 +145,12 @@ const ICO={apostas:sv('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r=
  aparelhos:sv('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/>'),notif:sv('<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'),
  inicio:sv('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>'),extrato:sv('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),mais:sv('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>')};
 document.addEventListener('click',e=>{const m=$('#msheet');if(m&&m.classList.contains('open')&&!e.target.closest('#msheet,#bmore'))m.classList.remove('open')});
+const GICO='<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+function accountModal(){const g=!DEMO&&AU.currentUser?.providerData.find(p=>p.providerId==='google.com');
+  openModal(`<div class="mh"><div><h2>Minha conta</h2><p class="sub">${esc(ME.name)} · ${ROLE[ME.role]}${ME.username?' · usuário '+esc(ME.username):''}</p></div><button class="btn ghost" data-close>Fechar</button></div>
+   <h3>Entrar com Google</h3>${g?`<div class="ok">Ligado à conta Google <b>${esc(g.email)}</b>. Você pode entrar pelo botão "Entrar com Google".</div>`:`<p class="sub">Ligue sua conta Google para entrar sem senha.</p><button class="btn" id="glink">${GICO}Ligar minha conta Google</button><p class="hint" id="gerr"></p>`}`);
+  $('#glink')?.addEventListener('click',async()=>{if(DEMO){toast('Demonstração');return}try{await fb.linkWithPopup(AU.currentUser,new fb.GoogleAuthProvider());toast('Conta Google ligada');accountModal()}
+    catch(er){$('#gerr').textContent=er.code==='auth/credential-already-in-use'?'Essa conta Google já entra na Mesa com outro acesso.':er.code==='auth/popup-blocked'?'O navegador bloqueou a janela do Google. Permita pop-ups e tente de novo.':er.code==='auth/popup-closed-by-user'?'':'Não deu certo ('+(er.code||er.message)+').'}})}
 const VIEWS={admin:[['apostas','Apostas'],['hist','Histórico'],['clientes','Clientes'],['contas','Contas'],['comissoes','Comissões'],['equipe','Equipe'],['ajustes','Ajustes']],
   agent:[['apostas','Apostas'],['hist','Histórico'],['clientes','Clientes'],['contas','Contas'],['aparelhos','Aparelhos'],['comissoes','Comissões'],['notif','Notificações']],
   client:[['inicio','Início'],['apostas','Apostas'],['hist','Histórico'],['extrato','Extrato'],['notif','Notificações']]};
