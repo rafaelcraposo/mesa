@@ -145,14 +145,11 @@ function vComissoes(){const evs=[];for(const c of clients())for(const e of FIN[c
 function vEquipe(){const L=[...D.users].sort((a,b)=>({admin:0,agent:1,client:2}[a.role]-{admin:0,agent:1,client:2}[b.role])||a.name.localeCompare(b.name));
   $('#main').innerHTML=`<div class="sec" style="margin-top:0"><h1>Equipe e clientes</h1><button class="btn pri" id="nu">+ Novo usuário</button></div><p class="sub">Cada pessoa entra com usuário e senha. Administradores lançam apostas; agentes cuidam dos clientes e das contas; clientes só acompanham.</p>
    <div class="scroll" style="margin-top:14px"><table class="rows"><thead><tr><th data-r="t">Nome</th><th>Usuário</th><th data-r="nl">Tipo</th><th data-r="nl">Telefone</th><th>Agentes</th><th>Telegram</th><th data-r="a">Status</th></tr></thead><tbody>${L.map(u=>`<tr class="click" data-u="${u.id}"><td><b>${esc(u.name)}</b></td><td>${esc(u.username)}</td><td>${ROLE[u.role]}</td><td>${esc(u.phone||'')}</td><td>${u.role==='client'?esc((u.agentIds||[]).map(uname).join(', ')||'—'):''}</td><td>${u.tg?.chat?'<span class="tag t-ok">conectado</span>':'—'}</td><td>${u.active===false?'<span class="tag t-void">desativado</span>':'<span class="tag t-ok">ativo</span>'}</td></tr>`).join('')}</tbody></table></div>`;
-  if(D.pending.length)$('#main').insertAdjacentHTML('afterbegin',`<div class="card" style="border:1.5px solid var(--pri)"><h2>Pedidos de acesso pelo Google</h2><p class="sub">Pessoas que tentaram entrar com o Google e ainda não estão liberadas.</p>${D.pending.map(p=>`<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><div><b>${esc(p.name||'—')}</b><div class="hint">${esc(p.email)}</div></div><div class="row"><button class="btn sm pri" data-pok="${p.id}">Liberar</button><button class="btn sm ghost" data-pno="${p.id}">Recusar</button></div></div>`).join('')}</div>`);
-  $$('[data-pok]').forEach(b=>b.onclick=()=>userModal(null,D.pending.find(p=>p.id===b.dataset.pok)));
-  $$('[data-pno]').forEach(b=>b.onclick=()=>save([{op:'del',c:'pending',id:b.dataset.pno}],'Pedido recusado'));
   $('#nu').onclick=()=>userModal();$$('[data-u]').forEach(r=>r.onclick=()=>userModal(r.dataset.u))}
-function userModal(id,pend){const u=id?U(id):{role:'client',agentIds:[],active:true,name:pend?.name||''};const ags=agentsAll();
+function userModal(id){const u=id?U(id):{role:'client',agentIds:[],active:true};const ags=agentsAll();
   openModal(`<div class="mh"><h2>${id?esc(u.name):'Novo usuário'}</h2><button class="btn ghost" data-close>Fechar</button></div><form id="uf" class="grid">
    ${fld('Nome',inp('name',u.name,'text','required'))}${fld('Tipo de acesso',`<select name="role">${opt(Object.entries(ROLE),u.role)}</select>`)}
-   ${pend?fld('Entra com a conta Google',`<input value="${esc(pend.email)}" disabled>`):id?fld('Usuário',`<input value="${esc(u.username)}" disabled>`):fld('Usuário (para entrar)',inp('username','','text','required autocapitalize="none"'))+fld('Senha inicial (mín. 6)',inp('pass','','text','required minlength="6"'))}
+   ${id?fld('Usuário',`<input value="${esc(u.username)}" disabled>`):fld('Usuário (para entrar)',inp('username','','text','required autocapitalize="none"'))+fld('Senha inicial (mín. 6)',inp('pass','','text','required minlength="6"'))}
    ${fld('Telefone (com DDD)',inp('phone',u.phone,'tel'))}
    <div class="wide" id="agbox"><div class="hint" style="font-weight:700">Agentes responsáveis (um ou mais)</div>${ags.map(a=>`<label class="c"><input type="checkbox" name="ag_${a.id}" ${(u.agentIds||[]).includes(a.id)?'checked':''}> ${esc(a.name)}</label>`).join('')||'<p class="hint">Cadastre um agente primeiro.</p>'}</div>
    ${id?`<label class="c wide"><input type="checkbox" name="active" ${u.active!==false?'checked':''}> Acesso ativo</label>`:''}
@@ -165,7 +162,6 @@ function userModal(id,pend){const u=id?U(id):{role:'client',agentIds:[],active:t
       const ops=[{op:'update',c:'users',id,v}];
       if(JSON.stringify([...(u.agentIds||[])].sort())!==JSON.stringify([...agentIds].sort())){for(const n of ['accounts','accpriv','ledger','allocs'])for(const x of D[n].filter(x=>x.clientId===id))ops.push({op:'update',c:n,id:x.id,v:{agentIds}})}
       for(let i=0;i<ops.length;i+=450)if(!await save(ops.slice(i,i+450)))return;toast('Salvo');closeModal();return}
-    if(pend){if(await save([{op:'set',c:'users',id:pend.id,v:{...v,username:pend.email,google:true,active:true,createdAt:Date.now(),by:ME.id}},{op:'del',c:'pending',id:pend.id}],`${ROLE[role]} liberado: ${pend.email}`))closeModal();return}
     const un=val(f,'username').toLowerCase().replace(/[^a-z0-9._-]/g,''),pw=val(f,'pass');if(!un||pw.length<6){toast('Usuário e senha (mín. 6) obrigatórios');return}
     if(D.users.some(x=>x.username===un)){toast('Esse usuário já existe');return}
     let uid;try{if(DEMO)uid=nid('u');else{const cr=await fb.createUserWithEmailAndPassword(secAuth,mailOf(un),pw);uid=cr.user.uid;await fb.signOut(secAuth)}}
