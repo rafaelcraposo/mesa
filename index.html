@@ -339,7 +339,7 @@ const QS=new URLSearchParams(location.search);
 const DEMO=QS.has('demo');
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 /* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
-const BUILD='1797114411';
+const BUILD='1797114574';
 async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
   if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!drafts.length&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
 if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
@@ -373,6 +373,12 @@ let tt,undoFn=null;
 function toast(m,u){$('#tmsg').textContent=m;undoFn=u||null;$('#tundo').hidden=!u;$('#toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>{$('#toast').classList.remove('show');undoFn=null},u?7000:2800)}
 $('#tundo').onclick=()=>{const f=undoFn;undoFn=null;$('#toast').classList.remove('show');if(f)f()};
 function openModal(html){$('#mbody').innerHTML=html;$('#modal').classList.add('open');const f=$('#mbody').querySelector('input:not([type=checkbox]),select,textarea');if(f&&innerWidth>700)f.focus()}
+/* pergunta dentro do site (substitui as caixas do navegador, ruins no celular) */
+function ask({title,msg='',input=false,placeholder='',ok='Confirmar',danger=false,need=''}){return new Promise(res=>{
+  openModal(`<div class="mh"><h2>${esc(title)}</h2><button class="btn ghost" data-close>Fechar</button></div>${msg?`<p>${msg}</p>`:''}<form id="askf">${input||need?`<input id="aski" placeholder="${esc(placeholder)}" autocomplete="off" ${need?'autocapitalize="characters"':''}>`:''}<div class="row" style="margin-top:12px"><button class="btn ${danger?'dng':'pri'}">${esc(ok)}</button><button type="button" class="btn ghost" data-close>Voltar</button></div><p class="hint" id="askh"></p></form>`);
+  const mb=$('#mbody');let done=false;const fin=v=>{if(done)return;done=true;res(v)};
+  const ob=new MutationObserver(()=>{if(!$('#askf')){ob.disconnect();fin(null)}});ob.observe(mb,{childList:true});
+  $('#askf').onsubmit=e=>{e.preventDefault();const v=$('#aski')?.value.trim()??'';if(need&&v.toUpperCase()!==need){$('#askh').textContent=`Digite ${need} para confirmar.`;return}if(input&&!v){$('#askh').textContent='Escreva o motivo.';return}ob.disconnect();fin(input?v:true);closeModal()}})}
 function closeModal(){$('#modal').classList.remove('open');$('#mbody').innerHTML=''}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))closeModal()});
 addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
@@ -584,7 +590,7 @@ async function saveDrafts(){const ops=[],msgs=[],now=Date.now();
     if(d.kind==='system'&&!(num(d.sysN)>0)){toast('Sistema: informe quantas apostas tem');return}
     const miss=d.allocs.filter(a=>a.on&&a.acc&&String(a.stake).trim()==='');
     if(miss.length){d.open=true;rDrafts();toast(`Aposta ${i+1}: falta o valor apostado de ${miss.map(a=>uname(a.cid)).join(', ')}`);return}
-    if(!on.length){toast(`Aposta ${i+1}: nenhum cliente marcado`);return}
+    if(!on.length){const any=D.users.some(u=>u.role==='client'&&u.active!==false&&openAccs(u.id,d.book).length);toast(any?`“${d.raw||label(d)}”: nenhum cliente marcado`:`“${d.raw||label(d)}”: nenhum cliente tem conta aberta na ${d.book}. Troque a casa ou remova esta aposta`);return}
     if(d.kind!=='system'&&on.some(a=>!(num(a.odds)>1))){toast(`Aposta ${i+1}: algum cliente está sem odd`);return}}
   const created=[];
   for(const d of drafts){const id=nid('b');const b=norm(d);
@@ -680,7 +686,7 @@ function betModal(id){const b=D.bets.find(x=>x.id===id);if(!b)return;const al=al
     if(await save(ops,'Aposta atualizada'))closeModal()};
   $('#breop')?.addEventListener('click',async()=>{const ops=[{op:'update',c:'bets',id,v:{result:'pending',settledAt:null,log:[...(b.log||[]),logE('Reaberta')]}}];
     for(const a of al)ops.push({op:'update',c:'allocs',id:a.id,v:{result:'pending',settledAt:null,ovr:false,...(b.kind==='system'?{ret:null}:{})}});if(await save(ops,'Aposta reaberta'))closeModal()});
-  $('#bcan')?.addEventListener('click',async()=>{const why=prompt('Motivo do cancelamento (fica visível para todos):');if(why===null)return;
+  $('#bcan')?.addEventListener('click',async()=>{const why=await ask({title:'Cancelar aposta',msg:'A aposta fica no histórico marcada como cancelada, sem valer para ninguém. Escreva o motivo (todos verão).',input:true,placeholder:'ex.: lançada em duplicidade',ok:'Cancelar aposta',danger:true});if(why===null)return;
     const ops=[{op:'update',c:'bets',id,v:{status:'canceled',cancelWhy:why,log:[...(b.log||[]),logE('Cancelou: '+why)]}}];for(const a of al)ops.push({op:'update',c:'allocs',id:a.id,v:{status:'canceled'}});
     if(await save(ops,'Aposta cancelada'))closeModal()})}
 
@@ -743,7 +749,7 @@ function extratoTable(cid,staff){const rows=extratoRows(cid);if(!rows.length)ret
    ${staff?`<td>${r.l&&!r.void?`<button class="btn ghost sm" data-void="${r.l.id}">Estornar</button>`:''}</td>`:''}</tr>`).join('')}</tbody></table></div>
    <p class="hint">Depósitos e saques movem dinheiro entre o caixa e as casas. A divisão de lucro acontece só quando um saque tem lucro novo.</p>`}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-void]');if(!b||!isStaff())return;const l=D.ledger.find(x=>x.id===b.dataset.void);if(!l)return;
-  const why=prompt(`Estornar "${LT[l.type]} ${rs(l.amount)}"? Escreva o motivo (fica visível):`);if(why===null)return;
+  const why=await ask({title:'Estornar lançamento',msg:`${esc(LT[l.type])} de ${rs(l.amount)}${l.date?' em '+dBR(l.date):''}. O lançamento continua no extrato, riscado, com o motivo.`,input:true,placeholder:'ex.: valor digitado errado',ok:'Estornar',danger:true});if(why===null)return;
   await save([{op:'update',c:'ledger',id:l.id,v:{void:true,voidWhy:why,voidBy:ME.id,voidAt:Date.now()}}],'Lançamento estornado')});
 function allocTableC(cid){const L=D.allocs.filter(a=>a.clientId===cid).map(a=>({a,b:D.bets.find(x=>x.id===a.betId)})).filter(x=>x.b).sort((x,y)=>byDesc(x.b,y.b)).slice(0,60);
   if(!L.length)return'<div class="empty">Nenhuma aposta ainda.</div>';
@@ -829,7 +835,7 @@ function devModal(col,id){const d=id?D[col].find(x=>x.id===id):{};const ph=col==
   const f=$('#df');f.onsubmit=async e=>{e.preventDefault();const v=ph?{nick:val(f,'nick'),model:val(f,'model'),imei:val(f,'imei')}:{number:val(f,'number'),carrier:val(f,'carrier'),phoneId:val(f,'phoneId')};
     Object.assign(v,{status:val(f,'status'),notes:val(f,'notes')});if(!id){v.agentId=ME.id;v.createdAt=Date.now()}
     if(await save([{op:id?'update':'set',c:col,id:id||nid(ph?'p':'c'),v}],'Salvo'))closeModal()};
-  $('#ddel')?.addEventListener('click',async()=>{if(!confirm('Excluir? As contas ligadas a ele ficam sem aparelho/chip.'))return;if(await save([{op:'del',c:col,id}],'Excluído'))closeModal()})}
+  $('#ddel')?.addEventListener('click',async()=>{if(!await ask({title:'Excluir?',msg:'As contas ligadas a ele ficam sem aparelho/chip.',ok:'Excluir',danger:true}))return;if(await save([{op:'del',c:col,id}],'Excluído'))closeModal()})}
 
 /* ---- comissões ---- */
 let CMP='m';
@@ -892,7 +898,7 @@ function vAjustes(){$('#main').innerHTML=`<h1>Ajustes</h1><form class="card" id=
     const cols=[...(sel.bets?['bets','allocs']:[]),...(sel.acc?['accounts','accpriv','ledger']:[]),...(sel.ph?['phones','chips']:[])];
     if(!cols.length){toast('Marque o que quer apagar');return}
     const n=cols.reduce((t,c)=>t+D[c].length,0);
-    if(prompt(`Isso apaga ${n} registros para sempre (${cols.join(', ')}). Usuários ficam.\nUma cópia de segurança será baixada antes.\n\nDigite ZERAR para confirmar:`)!=='ZERAR'){toast('Nada foi apagado');return}
+    if(!await ask({title:'Zerar dados',msg:`Isso apaga ${n} registros para sempre. Usuários ficam. Uma cópia de segurança será baixada antes.`,need:'ZERAR',placeholder:'Digite ZERAR',ok:'Zerar',danger:true})){toast('Nada foi apagado');return}
     $('#bk').click();const ops=[];for(const c of cols)for(const x of D[c])ops.push({op:'del',c,id:x.id});
     $('#rz').disabled=true;for(let i=0;i<ops.length;i+=400){if(!await save(ops.slice(i,i+400))){$('#rz').disabled=false;return}}
     toast(`Pronto: ${n} registros apagados`);vAjustes()};

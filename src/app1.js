@@ -38,6 +38,12 @@ let tt,undoFn=null;
 function toast(m,u){$('#tmsg').textContent=m;undoFn=u||null;$('#tundo').hidden=!u;$('#toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>{$('#toast').classList.remove('show');undoFn=null},u?7000:2800)}
 $('#tundo').onclick=()=>{const f=undoFn;undoFn=null;$('#toast').classList.remove('show');if(f)f()};
 function openModal(html){$('#mbody').innerHTML=html;$('#modal').classList.add('open');const f=$('#mbody').querySelector('input:not([type=checkbox]),select,textarea');if(f&&innerWidth>700)f.focus()}
+/* pergunta dentro do site (substitui as caixas do navegador, ruins no celular) */
+function ask({title,msg='',input=false,placeholder='',ok='Confirmar',danger=false,need=''}){return new Promise(res=>{
+  openModal(`<div class="mh"><h2>${esc(title)}</h2><button class="btn ghost" data-close>Fechar</button></div>${msg?`<p>${msg}</p>`:''}<form id="askf">${input||need?`<input id="aski" placeholder="${esc(placeholder)}" autocomplete="off" ${need?'autocapitalize="characters"':''}>`:''}<div class="row" style="margin-top:12px"><button class="btn ${danger?'dng':'pri'}">${esc(ok)}</button><button type="button" class="btn ghost" data-close>Voltar</button></div><p class="hint" id="askh"></p></form>`);
+  const mb=$('#mbody');let done=false;const fin=v=>{if(done)return;done=true;res(v)};
+  const ob=new MutationObserver(()=>{if(!$('#askf')){ob.disconnect();fin(null)}});ob.observe(mb,{childList:true});
+  $('#askf').onsubmit=e=>{e.preventDefault();const v=$('#aski')?.value.trim()??'';if(need&&v.toUpperCase()!==need){$('#askh').textContent=`Digite ${need} para confirmar.`;return}if(input&&!v){$('#askh').textContent='Escreva o motivo.';return}ob.disconnect();fin(input?v:true);closeModal()}})}
 function closeModal(){$('#modal').classList.remove('open');$('#mbody').innerHTML=''}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))closeModal()});
 addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});

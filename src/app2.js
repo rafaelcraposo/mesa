@@ -88,7 +88,7 @@ async function saveDrafts(){const ops=[],msgs=[],now=Date.now();
     if(d.kind==='system'&&!(num(d.sysN)>0)){toast('Sistema: informe quantas apostas tem');return}
     const miss=d.allocs.filter(a=>a.on&&a.acc&&String(a.stake).trim()==='');
     if(miss.length){d.open=true;rDrafts();toast(`Aposta ${i+1}: falta o valor apostado de ${miss.map(a=>uname(a.cid)).join(', ')}`);return}
-    if(!on.length){toast(`Aposta ${i+1}: nenhum cliente marcado`);return}
+    if(!on.length){const any=D.users.some(u=>u.role==='client'&&u.active!==false&&openAccs(u.id,d.book).length);toast(any?`“${d.raw||label(d)}”: nenhum cliente marcado`:`“${d.raw||label(d)}”: nenhum cliente tem conta aberta na ${d.book}. Troque a casa ou remova esta aposta`);return}
     if(d.kind!=='system'&&on.some(a=>!(num(a.odds)>1))){toast(`Aposta ${i+1}: algum cliente está sem odd`);return}}
   const created=[];
   for(const d of drafts){const id=nid('b');const b=norm(d);
@@ -184,7 +184,7 @@ function betModal(id){const b=D.bets.find(x=>x.id===id);if(!b)return;const al=al
     if(await save(ops,'Aposta atualizada'))closeModal()};
   $('#breop')?.addEventListener('click',async()=>{const ops=[{op:'update',c:'bets',id,v:{result:'pending',settledAt:null,log:[...(b.log||[]),logE('Reaberta')]}}];
     for(const a of al)ops.push({op:'update',c:'allocs',id:a.id,v:{result:'pending',settledAt:null,ovr:false,...(b.kind==='system'?{ret:null}:{})}});if(await save(ops,'Aposta reaberta'))closeModal()});
-  $('#bcan')?.addEventListener('click',async()=>{const why=prompt('Motivo do cancelamento (fica visível para todos):');if(why===null)return;
+  $('#bcan')?.addEventListener('click',async()=>{const why=await ask({title:'Cancelar aposta',msg:'A aposta fica no histórico marcada como cancelada, sem valer para ninguém. Escreva o motivo (todos verão).',input:true,placeholder:'ex.: lançada em duplicidade',ok:'Cancelar aposta',danger:true});if(why===null)return;
     const ops=[{op:'update',c:'bets',id,v:{status:'canceled',cancelWhy:why,log:[...(b.log||[]),logE('Cancelou: '+why)]}}];for(const a of al)ops.push({op:'update',c:'allocs',id:a.id,v:{status:'canceled'}});
     if(await save(ops,'Aposta cancelada'))closeModal()})}
 

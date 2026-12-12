@@ -40,7 +40,7 @@ function extratoTable(cid,staff){const rows=extratoRows(cid);if(!rows.length)ret
    ${staff?`<td>${r.l&&!r.void?`<button class="btn ghost sm" data-void="${r.l.id}">Estornar</button>`:''}</td>`:''}</tr>`).join('')}</tbody></table></div>
    <p class="hint">Depósitos e saques movem dinheiro entre o caixa e as casas. A divisão de lucro acontece só quando um saque tem lucro novo.</p>`}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-void]');if(!b||!isStaff())return;const l=D.ledger.find(x=>x.id===b.dataset.void);if(!l)return;
-  const why=prompt(`Estornar "${LT[l.type]} ${rs(l.amount)}"? Escreva o motivo (fica visível):`);if(why===null)return;
+  const why=await ask({title:'Estornar lançamento',msg:`${esc(LT[l.type])} de ${rs(l.amount)}${l.date?' em '+dBR(l.date):''}. O lançamento continua no extrato, riscado, com o motivo.`,input:true,placeholder:'ex.: valor digitado errado',ok:'Estornar',danger:true});if(why===null)return;
   await save([{op:'update',c:'ledger',id:l.id,v:{void:true,voidWhy:why,voidBy:ME.id,voidAt:Date.now()}}],'Lançamento estornado')});
 function allocTableC(cid){const L=D.allocs.filter(a=>a.clientId===cid).map(a=>({a,b:D.bets.find(x=>x.id===a.betId)})).filter(x=>x.b).sort((x,y)=>byDesc(x.b,y.b)).slice(0,60);
   if(!L.length)return'<div class="empty">Nenhuma aposta ainda.</div>';
@@ -126,7 +126,7 @@ function devModal(col,id){const d=id?D[col].find(x=>x.id===id):{};const ph=col==
   const f=$('#df');f.onsubmit=async e=>{e.preventDefault();const v=ph?{nick:val(f,'nick'),model:val(f,'model'),imei:val(f,'imei')}:{number:val(f,'number'),carrier:val(f,'carrier'),phoneId:val(f,'phoneId')};
     Object.assign(v,{status:val(f,'status'),notes:val(f,'notes')});if(!id){v.agentId=ME.id;v.createdAt=Date.now()}
     if(await save([{op:id?'update':'set',c:col,id:id||nid(ph?'p':'c'),v}],'Salvo'))closeModal()};
-  $('#ddel')?.addEventListener('click',async()=>{if(!confirm('Excluir? As contas ligadas a ele ficam sem aparelho/chip.'))return;if(await save([{op:'del',c:col,id}],'Excluído'))closeModal()})}
+  $('#ddel')?.addEventListener('click',async()=>{if(!await ask({title:'Excluir?',msg:'As contas ligadas a ele ficam sem aparelho/chip.',ok:'Excluir',danger:true}))return;if(await save([{op:'del',c:col,id}],'Excluído'))closeModal()})}
 
 /* ---- comissões ---- */
 let CMP='m';
@@ -189,7 +189,7 @@ function vAjustes(){$('#main').innerHTML=`<h1>Ajustes</h1><form class="card" id=
     const cols=[...(sel.bets?['bets','allocs']:[]),...(sel.acc?['accounts','accpriv','ledger']:[]),...(sel.ph?['phones','chips']:[])];
     if(!cols.length){toast('Marque o que quer apagar');return}
     const n=cols.reduce((t,c)=>t+D[c].length,0);
-    if(prompt(`Isso apaga ${n} registros para sempre (${cols.join(', ')}). Usuários ficam.\nUma cópia de segurança será baixada antes.\n\nDigite ZERAR para confirmar:`)!=='ZERAR'){toast('Nada foi apagado');return}
+    if(!await ask({title:'Zerar dados',msg:`Isso apaga ${n} registros para sempre. Usuários ficam. Uma cópia de segurança será baixada antes.`,need:'ZERAR',placeholder:'Digite ZERAR',ok:'Zerar',danger:true})){toast('Nada foi apagado');return}
     $('#bk').click();const ops=[];for(const c of cols)for(const x of D[c])ops.push({op:'del',c,id:x.id});
     $('#rz').disabled=true;for(let i=0;i<ops.length;i+=400){if(!await save(ops.slice(i,i+400))){$('#rz').disabled=false;return}}
     toast(`Pronto: ${n} registros apagados`);vAjustes()};
