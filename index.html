@@ -338,7 +338,7 @@ const QS=new URLSearchParams(location.search);
 const DEMO=QS.has('demo');
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 /* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
-const BUILD='1797113290';
+const BUILD='1797113396';
 async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
   if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!drafts.length&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
 if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
@@ -536,8 +536,8 @@ function buildAllocs(d,prev){return D.users.filter(u=>u.role==='client'&&u.activ
   const p=prev.find(x=>x.cid===c.id)||{};const accs=openAccs(c.id,d.book);const acc=accs.some(a=>a.id===p.acc)?p.acc:(accs[0]?.id||'');
   const banca=FIN[c.id]?.banca||0;const units=p.mU?p.units:d.units;
   const stake=p.mS?p.stake:stakeFor(banca,units,d.kind,d.sysN,S);
-  const on=p.cid?(p.on&&!!acc):(!!acc&&banca>0&&!openAccs(c.id,d.book).find(a=>a.id===acc)?.limited);
-  return{cid:c.id,acc,on,units,stake,odds:p.mO?p.odds:d.odds,line:p.mL?p.line:d.line,mU:p.mU,mS:p.mS,mO:p.mO,mL:p.mL}})}
+  const auto=!!acc&&banca>0&&!accs.find(a=>a.id===acc)?.limited;const on=p.mOn?(p.on&&!!acc):auto;
+  return{cid:c.id,acc,on,units,stake,odds:p.mO?p.odds:d.odds,line:p.mL?p.line:d.line,mU:p.mU,mS:p.mS,mO:p.mO,mL:p.mL,mOn:p.mOn}})}
 const DF=[['raw','Nome da aposta (como você escreveu)','text',1],['date','Data do jogo','date'],['time','Hora','time'],['sport','Esporte','sport'],['book','Casa','book'],['event','Partida','text'],['player','Jogador / time','text'],['opp','Contra','text'],['market','Mercado','text'],['sub','Tipo de aposta','text'],['line','Linha / handicap','text'],['maps','Mapas / período','text'],['odds','Odd','num'],['units','Unidades (todos)','num'],['note','Notas','text']];
 const SF=[['raw','Nome do sistema','text',1],['date','Data do jogo','date'],['time','Hora','time'],['sport','Esporte','sport'],['book','Casa','book'],['sysK','Acertos (ex.: 3)','num'],['sysN','Apostas no sistema (ex.: 7)','num'],['units','Unidades (todos)','num'],['note','Notas','text']];
 function bfield([k,lab,t,wide],v,attr){let i;
@@ -569,7 +569,7 @@ function onDraftInput(e){const t=e.target,i=+t.dataset.i;const d=drafts[i];if(!d
     if(['book','units','odds','line','sysN'].includes(k)&&e.type==='change'){d.allocs=buildAllocs(d,d.allocs);const det=t.closest('.draft').querySelector('details.dist');det.outerHTML=allocTable(d,i);t.closest('.draft').querySelector('details.dist').ontoggle=function(){if(drafts.includes(d))d.open=this.open}}
     return}
   if(t.dataset.a){const a=d.allocs[+t.dataset.j],k=t.dataset.a;
-    if(k==='on')a.on=t.checked;else if(k==='acc')a.acc=t.value;
+    if(k==='on'){a.on=t.checked;a.mOn=true}else if(k==='acc')a.acc=t.value;
     else if(k==='units'){a.units=num(t.value);a.mU=true;if(!a.mS){a.stake=stakeFor(FIN[a.cid]?.banca||0,a.units,d.kind,d.sysN,S)}}
     else if(k==='stake'){a.stake=num(t.value);a.mS=true}else if(k==='odds'){a.odds=num(t.value);a.mO=true}else if(k==='line'){a.line=t.value;a.mL=true}
     if(e.type==='change'){const det=t.closest('details.dist');const y=scrollY;det.outerHTML=allocTable(d,i);const nd=document.querySelector(`.draft[data-i="${i}"] details.dist`);nd.ontoggle=function(){if(drafts.includes(d))d.open=this.open};scrollTo(0,y)}}}
