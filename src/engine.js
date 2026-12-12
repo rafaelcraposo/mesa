@@ -11,7 +11,7 @@
 const R2=v=>Math.round((+v||0)*100)/100;
 const nnum=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
 const ledT=l=>{let t=Date.parse((l.date||'1970-01-01')+'T'+(l.time||'12:00'));if(!isFinite(t))t=0;
-  const c=l.createdAt||0;if(c>=t&&c<t+(l.time?60000:864e5))return c;return t+30000};
+  const c=l.createdAt||0;if(c>=t&&c<t+(l.time?15*60000:864e5))return c;/* horário de quando o formulário abriu: vale o momento em que salvou */return t+30000};
 const allocOn=a=>a.status!=='canceled';
 const allocDone=a=>allocOn(a)&&a.result&&a.result!=='pending';
 const FAC={win:o=>o,hw:o=>(1+o)/2,void:()=>1,hl:()=>0.5,loss:()=>0};
