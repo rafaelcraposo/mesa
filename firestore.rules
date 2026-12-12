@@ -7,7 +7,7 @@ service cloud.firestore {
     function admin() { return signed() && me().role == 'admin'; }
     function agent() { return signed() && me().role == 'agent'; }
     function staff() { return admin() || agent(); }
-    function hasMe(list) { return list is list && uid() in list; }
+    function hasMe(list) { return uid() in list; }
     function clientAgents(cid) { return get(/databases/$(db)/documents/users/$(cid)).data.agentIds; }
     // agente só mexe em dados de clientes que são dele
     function agentOwns(d) { return agent() && hasMe(d.agentIds) && hasMe(clientAgents(d.clientId)); }
