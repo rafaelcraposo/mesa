@@ -105,12 +105,12 @@ async function boot(){
   secAuth=auth.getAuth(app.initializeApp(FB,'sec'));
   let meUnsub=null;
   auth.onAuthStateChanged(AU,async user=>{stopListen();if(meUnsub){meUnsub();meUnsub=null}
-    if(!user){ME=null;D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};FIN={};F=null;closeModal();$('#main').innerHTML='';showLogin();return}
+    if(!user){ME=null;D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};FIN={};F=null;closeModal();$('#main').innerHTML='';$('#bnav').hidden=true;$('#bnav').innerHTML='';$('#who').innerHTML='';showLogin();return}
     $('#gate').innerHTML='<div class="empty">Carregando…</div>';
     meUnsub=fb.onSnapshot(fb.doc(FS,'users',user.uid),{includeMetadataChanges:true},s=>{if(s.metadata.hasPendingWrites||AU.currentUser?.uid!==user.uid)return;const was=ME?.role;
       if(!s.exists()){$('#gate').innerHTML=`<div class="card login"><h2>Usuário sem cadastro</h2><p class="sub">Peça ao administrador para cadastrar você.</p><button class="btn" id="out">Sair</button></div>`;$('#out').onclick=()=>fb.signOut(AU);return}
       ME={id:s.id,...s.data()};
-      if(ME.active===false){stopListen();$('#gate').innerHTML=`<div class="card login"><h2>Acesso desativado</h2><p class="sub">Fale com o seu agente.</p><button class="btn" id="out">Sair</button></div>`;$('#out').onclick=()=>fb.signOut(AU);$('#main').hidden=$('#nav').hidden=true;return}
+      if(ME.active===false){stopListen();$('#gate').innerHTML=`<div class="card login"><h2>Acesso desativado</h2><p class="sub">Fale com o seu agente.</p><button class="btn" id="out">Sair</button></div>`;$('#out').onclick=()=>fb.signOut(AU);$('#main').hidden=$('#nav').hidden=$('#bnav').hidden=true;return}
       if(was!==ME.role)listen();else afterData()},e=>console.warn(e))})}
 async function showLogin(){$('#nav').hidden=$('#main').hidden=true;$('#who').innerHTML='';
   let first=false;try{const b=await fb.getDoc(fb.doc(FS,'meta','boot'));first=!b.exists()}catch{}
