@@ -46,7 +46,7 @@ function parseLine(t,ctx={}){const b=blank(),lo=t.toLowerCase();let r=' '+t+' ',
   m=take(TIME_RE);if(m)b.time=m[1].padStart(2,'0')+':'+(m[2]||m[3]||'00');
   for(const bk of S.books)if(new RegExp('(^|[^\\w])'+reEsc(bk.toLowerCase())+'($|[^\\w])').test(lo)){b.book=bk;r=r.replace(new RegExp(reEsc(bk),'i'),' ');gotBook=true;break}
   if(take(/\b(?:valorant|valo|vct)\b/i))b.sport='Valorant';else if(take(/\bdota\s*2?\b/i))b.sport='Dota 2';else if(take(/\blol\b|league of legends/i))b.sport='LoL';else if(take(/\bcs\s*2?\b|\bcsgo\b/i))b.sport='CS2';
-  else if(take(/\bfutebol\b/i)||FUT.test(r))b.sport='Futebol';else{const h=ctx.sport||sportFromHist(lo+' '+(ctx.event||'').toLowerCase());b.sport=h||(r.split(VS).length===2&&!ESP.includes(defSport())?'CS2':defSport())}
+  else if(take(/\bfutebol\b/i)||FUT.test(r))b.sport='Futebol';else{const h=ctx.sport||sportFromHist(lo+' '+(ctx.event||'').toLowerCase());const espKw=/\bkills?\b|\bmapas?\b|\bmap\s*\d|\brounds?\b|headshots?|\bhs\b|\bawp\b|first\s*(?:kills?|bloods?)|\bassists?\b|\bmortes?\b|\bdeaths?\b/i.test(r);b.sport=h||((r.split(VS).length===2||espKw)&&!ESP.includes(defSport())?'CS2':defSport())}
   const esp=ESP.includes(b.sport);
   if(esp){m=take(/\b(?:mapas?|m)\s*(\d)\s*[-–a]\s*(\d)\b/i);if(m)b.maps=`Mapas ${m[1]}-${m[2]}`;else{m=take(/\b(?:mapa|m)\s*(\d)\b/i);if(m)b.maps=`Mapa ${m[1]}`;else if(take(/\bs[ée]rie\s+(?:toda|inteira)\b/i))b.maps='Série'}}
   else if(b.sport==='Futebol'){if(take(/\b1\s*[º°o]?\s*t(?:empo)?\b|primeiro tempo|\bht\b/i))b.maps='1º tempo';else if(take(/\b2\s*[º°o]?\s*t(?:empo)?\b|segundo tempo/i))b.maps='2º tempo'}
@@ -76,6 +76,7 @@ function parseBlock(text){const out=[],ctx={};
       if(/^hoje$/i.test(t)){ctx.date=today();continue}if(/^amanh[ãa]$/i.test(t)){ctx.date=addDays(today(),1);continue}
       if(m=t.match(/^(\d{1,2})\/(\d{1,2})$/)){ctx.date=`${today().slice(0,4)}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;continue}
       if(m=t.match(/^([\w .-]{2,24}):$/)){const k=S.books.find(x=>x.toLowerCase()===m[1].trim().toLowerCase());ctx.book=k||m[1].trim();continue}
-      if(/\s(?:x|vs\.?|versus)\s/i.test(t)){ctx.event=t.split(/\s+(?:x|vs\.?|versus)\s+/i).map(x=>x.trim()).join(' x ');const s=sportFromHist(t.toLowerCase());if(s)ctx.sport=s;continue}}
-    out.push({...parseLine(t,ctx),raw:t})}
+      if(/\s(?:x|vs\.?|versus)\s/i.test(t)){ctx.event=t.split(/\s+(?:x|vs\.?|versus)\s+/i).map(x=>x.trim()).join(' x ');const s=sportFromHist(t.toLowerCase());if(s)ctx.sport=s;else delete ctx.sport;continue}}
+    const pb=parseLine(t,ctx);if(ctx.event&&!ctx.sport&&ESP.includes(pb.sport))ctx.sport=pb.sport;/* apostas seguintes da mesma partida herdam o esporte */
+    out.push({...pb,raw:t})}
   return out}

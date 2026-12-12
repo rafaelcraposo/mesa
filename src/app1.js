@@ -59,7 +59,7 @@ const agentsAll=()=>D.users.filter(u=>u.role==='agent');
 const ACC=id=>D.accounts.find(a=>a.id===id);
 const PRIV=id=>D.accpriv.find(a=>a.id===id)||{};
 const accName=a=>a?(a.house+(a.nick?' · '+a.nick:'')):'—';
-function recompute(){bets=D.bets;FIN={};const adm=admins();for(const c of D.users.filter(u=>u.role==='client'))FIN[c.id]=clientFin(c.id,D,adm)}
+function recompute(){bets=D.bets;/* casas das contas cadastradas pelos agentes também são reconhecidas */for(const a of D.accounts)if(a.house&&!S.books.some(b=>b.toLowerCase()===a.house.trim().toLowerCase()))S.books=[...S.books,a.house.trim()];FIN={};const adm=admins();for(const c of D.users.filter(u=>u.role==='client'))FIN[c.id]=clientFin(c.id,D,adm)}
 
 /* ================= BANCO (Firebase ou demonstração) ================= */
 let FS=null,AU=null,fb={},secAuth=null;
