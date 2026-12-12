@@ -189,7 +189,7 @@ document.addEventListener('click',e=>{const r=e.target.closest('[data-r]');if(r&
 const logE=txt=>({t:Date.now(),by:ME.id,txt});
 /* resolve a aposta a partir das seleções; devolve {result, fac} (fac = retorno por 1, só múltipla/sistema) */
 function resolveBet(b,legs){if(b.kind==='simple'||!b.kind)return{result:legs[0].result||'pending'};
-  if(b.kind==='multiple'){const f=multiFactor(legs);return f==null?{result:'pending'}:{result:'done',fac:f}}
+  if(b.kind==='multiple'){if(legs.some(l=>l.result==='loss'))return{result:'done',fac:0};const f=multiFactor(legs);return f==null?{result:'pending'}:{result:'done',fac:f}}
   const f=systemFactor(legs,b.sysK);return f==null?{result:'pending'}:{result:'done',fac:f}}
 function allocUpdates(b,res,now){const out=[];for(const a of liveAllocs(b.id)){if(a.ovr)continue;
     if(res.result==='pending')out.push({id:a.id,v:{result:'pending',settledAt:null,ret:null}});
