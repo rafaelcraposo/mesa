@@ -9,17 +9,13 @@ service cloud.firestore {
     function staff() { return admin() || agent(); }
     function hasMe(list) { return uid() in list; }
     function clientAgents(cid) { return get(/databases/$(db)/documents/users/$(cid)).data.agentIds; }
-    // agente só mexe em dados de clientes que são dele
-    function agentOwns(d) { return agent() && hasMe(d.agentIds) && hasMe(clientAgents(d.clientId)); }
+    function accAgents(aid) { return get(/databases/$(db)/documents/accounts/$(aid)).data.agentIds; }
+    // agente só mexe em dados de clientes que são dele (ou de contas que ele acompanha)
+    function agentOwns(d) { return agent() && hasMe(d.agentIds) && (hasMe(clientAgents(d.clientId)) || (d.get('accountId', '') != '' && hasMe(accAgents(d.accountId)))); }
 
     match /meta/boot {
       allow read: if true;
       allow create: if request.auth != null && request.resource.data.uid == uid();
-    }
-    match /pending/{id} {
-      allow get: if request.auth != null && uid() == id;
-      allow read, delete: if admin();
-      allow create, update: if request.auth != null && uid() == id && request.resource.data.email == request.auth.token.email;
     }
     match /meta/settings {
       allow read: if signed();
@@ -43,11 +39,11 @@ service cloud.firestore {
       allow delete: if admin();
     }
     match /allocs/{id} {
-      allow read: if admin() || (signed() && (resource.data.clientId == uid() || hasMe(resource.data.agentIds)));
+      allow read: if admin() || (signed() && (hasMe(resource.data.clientIds) || resource.data.clientId == uid() || hasMe(resource.data.agentIds)));
       allow write: if admin();
     }
     match /accounts/{id} {
-      allow read: if admin() || (signed() && (resource.data.clientId == uid() || hasMe(resource.data.agentIds)));
+      allow read: if admin() || (signed() && (hasMe(resource.data.clientIds) || resource.data.clientId == uid() || hasMe(resource.data.agentIds)));
       allow create: if admin() || agentOwns(request.resource.data);
       allow update: if admin() || (agentOwns(resource.data) && agentOwns(request.resource.data));
       allow delete: if admin();
@@ -59,7 +55,7 @@ service cloud.firestore {
       allow delete: if admin();
     }
     match /ledger/{id} {
-      allow read: if admin() || (signed() && (resource.data.clientId == uid() || hasMe(resource.data.agentIds)));
+      allow read: if admin() || (signed() && (hasMe(resource.data.clientIds) || resource.data.clientId == uid() || hasMe(resource.data.agentIds)));
       allow create: if admin() || (agentOwns(request.resource.data) && request.resource.data.by == uid());
       // lançamentos não são apagados nem alterados: só estornados (fica registrado quem, quando e por quê)
       allow update: if (admin() || agentOwns(resource.data))

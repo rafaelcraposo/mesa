@@ -6,7 +6,7 @@ const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 /* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
 const BUILD='__BUILD__';
 async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
-  if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!drafts.length&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
+  if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!F&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
 if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
 setTimeout(checkUpdate,1500);setInterval(checkUpdate,5*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 
@@ -15,7 +15,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const RES={pending:'Pendente',win:'Green',hw:'½ Green',void:'Devolvida',hl:'½ Red',loss:'Red',done:'Encerrado',canceled:'Cancelada'};
 const ROLE={admin:'Administrador',agent:'Agente',client:'Cliente'};
-const LT={aporte:'Aporte do cliente',retirada:'Devolução ao cliente',deposito:'Depósito na casa',saque:'Saque da casa',custo:'Custo',ajuste:'Ajuste de saldo'};
+const LT={perda:'Prejuízo de conta encerrada',aporte:'Aporte do cliente',retirada:'Devolução ao cliente',deposito:'Depósito na casa',saque:'Saque da casa',custo:'Custo',ajuste:'Ajuste de saldo'};
 const COSTK=['Celular','Chip','Recarga','Outro'];
 const today=()=>new Date().toLocaleDateString('sv-SE');
 const nowHM=()=>new Date().toTimeString().slice(0,5);
@@ -54,7 +54,7 @@ const inp=(name,v,type='text',extra='')=>`<input name="${name}" type="${type}" v
 
 /* ================= ESTADO ================= */
 let D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};
-let S={books:['Bet365','Betano','Superbet','1win','Thunderpick'],book:'Bet365',sport:'CS2',unitSimple:1.5,unitSys:1,worker:'https://mesa-tg.rafaelcoutinhoraposo.workers.dev',bot:'SilvioBorbaBot'};
+let S={houses:[],book:'1win',sport:'CS2',usdRate:5,unitBRL:50,unitUSD:10,custom:{sports:[],markets:{},subs:{}},worker:'https://mesa-tg.rafaelcoutinhoraposo.workers.dev',bot:'SilvioBorbaBot'};
 let ME=null,bets=[],FIN={},drafts=[];
 const isA=()=>ME?.role==='admin',isG=()=>ME?.role==='agent',isC=()=>ME?.role==='client',isStaff=()=>isA()||isG();
 const U=id=>D.users.find(u=>u.id===id);
@@ -64,8 +64,8 @@ const clients=()=>D.users.filter(u=>u.role==='client'&&(isA()||isC()||(u.agentId
 const agentsAll=()=>D.users.filter(u=>u.role==='agent');
 const ACC=id=>D.accounts.find(a=>a.id===id);
 const PRIV=id=>D.accpriv.find(a=>a.id===id)||{};
-const accName=a=>a?(a.house+(a.nick?' · '+a.nick:'')):'—';
-function recompute(){bets=D.bets;/* casas das contas cadastradas pelos agentes também são reconhecidas */for(const a of D.accounts)if(a.house&&!S.books.some(b=>b.toLowerCase()===a.house.trim().toLowerCase()))S.books=[...S.books,a.house.trim()];FIN={};const adm=admins();for(const c of D.users.filter(u=>u.role==='client'))FIN[c.id]=clientFin(c.id,D,adm)}
+let AF={};
+function recompute(){bets=D.bets;for(const a of D.accounts){if(!a.cur)a.cur=curOf(a.house);if(!a.clientIds)a.clientIds=accClients(a)}const r=computeAll(D,S,admins());AF=r.AF;FIN=r.FIN}
 
 /* ================= BANCO (Firebase ou demonstração) ================= */
 let FS=null,AU=null,fb={},secAuth=null;
@@ -105,7 +105,7 @@ async function boot(){
   secAuth=auth.getAuth(app.initializeApp(FB,'sec'));
   let meUnsub=null;
   auth.onAuthStateChanged(AU,async user=>{stopListen();if(meUnsub){meUnsub();meUnsub=null}
-    if(!user){ME=null;D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};FIN={};drafts=[];closeModal();$('#main').innerHTML='';showLogin();return}
+    if(!user){ME=null;D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};FIN={};F=null;closeModal();$('#main').innerHTML='';showLogin();return}
     $('#gate').innerHTML='<div class="empty">Carregando…</div>';
     meUnsub=fb.onSnapshot(fb.doc(FS,'users',user.uid),{includeMetadataChanges:true},s=>{if(s.metadata.hasPendingWrites||AU.currentUser?.uid!==user.uid)return;const was=ME?.role;
       if(!s.exists()){$('#gate').innerHTML=`<div class="card login"><h2>Usuário sem cadastro</h2><p class="sub">Peça ao administrador para cadastrar você.</p><button class="btn" id="out">Sair</button></div>`;$('#out').onclick=()=>fb.signOut(AU);return}
@@ -134,7 +134,8 @@ function listen(){stopListen();listenGen++;const parts={};const q=fb.query,c=n=>
   else if(isG()){L('users','staff',q(c('users'),w('role','in',['admin','agent'])));L('users','mine',q(c('users'),w('agentIds','array-contains',ME.id)));L('bets','all',c('bets'));
     for(const n of ['allocs','accounts','accpriv','ledger'])L(n,'mine',q(c(n),w('agentIds','array-contains',ME.id)));L('phones','all',c('phones'));L('chips','all',c('chips'))}
   else{L('users','staff',q(c('users'),w('role','in',['admin','agent'])));L('bets','all',c('bets'));
-    for(const n of ['allocs','accounts','ledger'])L(n,'mine',q(c(n),w('clientId','==',ME.id)))}
+    for(const n of ['allocs','accounts'])L(n,'mine',q(c(n),w('clientIds','array-contains',ME.id)));
+    L('ledger','mine',q(c('ledger'),w('clientId','==',ME.id)));L('ledger','acc',q(c('ledger'),w('clientIds','array-contains',ME.id)))}
   afterData()}
 function afterData(){if(!ME||(!DEMO&&!AU?.currentUser))return;if(DEMO)ME=D.users.find(u=>u.id===ME.id)||ME;else{const i=D.users.findIndex(u=>u.id===ME.id);if(i>=0)D.users[i]=ME;else D.users.push(ME)}recompute();$('#gate').innerHTML='';$('#nav').hidden=$('#main').hidden=false;
   $('#who').innerHTML=`<div class="nm"><b>${esc(ME.name)}</b><span>${ROLE[ME.role]}</span></div><button class="out" id="logout">Sair</button>`;if(!tgWatched){tgWatched=true;setTimeout(tgWatch,500)}$('#logout').onclick=()=>DEMO?toast('Na demonstração não tem login: use "Ver como" no topo para trocar de pessoa'):fb.signOut(AU);render()}

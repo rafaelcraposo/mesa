@@ -159,6 +159,13 @@ nav{margin:4px 0 22px}
   .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
   .draft{padding:12px 10px}
 }
+.pc.multi{grid-template-columns:56px minmax(0,1fr);background:color-mix(in srgb,var(--pri) 9%,var(--card));border-left:4px solid var(--pri)}
+.pc.multi .pt{font-size:12px;letter-spacing:.04em}
+.legs{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px}
+.leg{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:10px;align-items:center}
+.leg .lt{font-size:13px;font-weight:800;color:var(--pri)}.leg .ln{font-size:14px;line-height:1.35}
+.leg .rb{min-width:38px;min-height:36px;font-size:13px}
+@media(max-width:640px){.leg{grid-template-columns:48px minmax(0,1fr)}.leg .rbs{grid-column:1/-1}.leg>.tag{grid-column:2;justify-self:start}}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(max-width:640px){.filters{grid-template-columns:1fr 1fr}.filters input{grid-column:1/-1}.pc{grid-template-columns:44px minmax(0,1fr)}.rbs{grid-column:1/-1;justify-content:flex-start}.kp .big{grid-column:1/-1}.kp b{font-size:20px}}
@@ -178,160 +185,156 @@ nav{margin:4px 0 22px}
 <script type="module">
 /* ================= MOTOR FINANCEIRO (funções puras) =================
    Regras combinadas com o Rafael:
-   - Saldo de uma conta = depósitos − saques + resultado das apostas resolvidas + ajustes − valor em jogo.
-     Aposta pendente NÃO é prejuízo: fica "em jogo".
-   - Lucro só é realizado num SAQUE da casa: a parte do saque acima do capital ainda dentro da conta é lucro;
-     o resto devolve capital.
-   - Prejuízo só existe quando a conta é ENCERRADA (limitada, bloqueada…): o capital que não voltou vira perda.
-     Custos (celular, chip…) também entram como perda a recuperar.
-   - Lucros novos primeiro recuperam as perdas acumuladas; só o que passar disso é dividido:
-     50% cliente; os outros 50% em 3 terços: cada sócio apostador 1/3 e os agentes do cliente dividem 1/3.
-   - Caixa = dinheiro do cliente fora das casas (com o agente). Banca = contas abertas (saldo + em jogo) + caixa. */
+   - Uma conta numa casa pode ser usada por vários clientes. Ela tem moeda própria (US$ ou R$).
+   - Apostas pertencem à CONTA. O resultado fica na conta; só no saque/encerramento é dividido entre os clientes.
+   - Depósito: cada cliente põe X na moeda da conta, pagando Y em R$.
+   - Saque: o agente diz quanto do saque é de cada cliente (o site sugere pelo capital de cada um dentro da conta)
+     e quanto entrou em R$. Lucro é a parte do saque acima do capital ainda dentro da conta; comissão em R$.
+   - Encerramento: o capital que não voltou vira prejuízo; o agente decide quanto é de cada cliente (lançamento "perda").
+   - Lucro novo primeiro recupera perdas e custos; o que sobra: 50% cliente, 50% dividido em 3 (2 sócios + agentes).
+   - Totais do cliente em R$: dinheiro dentro das casas em dólar é convertido pela cotação do admin. */
 const R2=v=>Math.round((+v||0)*100)/100;
 const nnum=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
 const ledT=l=>{let t=Date.parse((l.date||'1970-01-01')+'T'+(l.time||'12:00'));if(!isFinite(t))t=0;
-  /* lançado "agora": usa o instante exato do registro, para ficar depois de apostas encerradas no mesmo minuto */
   const c=l.createdAt||0;if(c>=t&&c<t+(l.time?60000:864e5))return c;return t+30000};
 const allocOn=a=>a.status!=='canceled';
 const allocDone=a=>allocOn(a)&&a.result&&a.result!=='pending';
+const FAC={win:o=>o,hw:o=>(1+o)/2,void:()=>1,hl:()=>0.5,loss:()=>0};
+const legFac=(r,o)=>FAC[r]?FAC[r](nnum(o)):null;
+/* retorno por 1 apostado: múltipla = produto; sistema k/n = média das combinações de k seleções */
+function multiFactor(legs){let f=1;for(const l of legs){const x=legFac(l.result,l.odds);if(x==null)return null;f*=x}return f}
+function combos(n,k){const out=[],c=[];(function go(s){if(c.length===k){out.push([...c]);return}for(let i=s;i<n;i++){c.push(i);go(i+1);c.pop()}})(0);return out}
+function systemFactor(legs,k){const fs=legs.map(l=>legFac(l.result,l.odds));if(fs.some(x=>x==null))return null;const cs=combos(legs.length,k);if(!cs.length)return null;
+  return cs.reduce((s,c)=>s+c.reduce((p,i)=>p*fs[i],1),0)/cs.length}
 function allocPL(a){if(!allocDone(a))return 0;const s=nnum(a.stake),o=nnum(a.odds);
-  if(a.kind==='system')return nnum(a.ret)-s;
+  if(a.kind==='system'||a.kind==='multiple')return nnum(a.ret)-s;
   return a.result==='win'?s*(o-1):a.result==='hw'?s*(o-1)/2:a.result==='loss'?-s:a.result==='hl'?-s/2:0}
 function splitCommission(base,admins,agents){const parts={};const half=base/2;
   if(!admins.length){agents.forEach(id=>parts[id]=(parts[id]||0)+half/agents.length);return{cli:half,parts}}
   if(agents.length){admins.forEach(id=>parts[id]=(parts[id]||0)+half*2/3/admins.length);agents.forEach(id=>parts[id]=(parts[id]||0)+half/3/agents.length)}
   else admins.forEach(id=>parts[id]=(parts[id]||0)+half/admins.length);
   return{cli:half,parts}}
-/* D = {users, accounts, ledger, allocs}; admins = ids dos sócios apostadores */
-function clientFin(cid,D,admins){
-  const user=D.users.find(u=>u.id===cid)||{agentIds:[]};const agents=user.agentIds||[];
-  const accs=D.accounts.filter(a=>a.clientId===cid);
+const accClients=a=>a.clientIds||(a.clientId?[a.clientId]:[]);
+const rateOf=(cur,S)=>cur==='USD'?(nnum(S.usdRate)||5):1;
+const brlOf=(l,cur,S)=>l.brl!=null&&l.brl!==''?nnum(l.brl):nnum(l.amount)*rateOf(cur,S);
+/* fotografia de uma conta, na moeda dela */
+function accountFin(ac,D,S){const cur=ac.cur||'BRL';const items=[];const cl={};const C=id=>cl[id]=cl[id]||{cap:0,dep:0,depBRL:0,saq:0,saqBRL:0,lucro:0,lucroBRL:0,ev:[]};
+  for(const id of accClients(ac))C(id);
+  const groups={};
+  for(const l of D.ledger){if(l.void||l.accountId!==ac.id)continue;
+    if(l.type==='deposito')items.push({t:ledT(l),k:'dep',l});
+    else if(l.type==='saque'){const g=l.group||l.id;(groups[g]=groups[g]||[]).push(l)}
+    else if(l.type==='ajuste')items.push({t:ledT(l),k:'aj',v:nnum(l.amount)})}
+  for(const g in groups)items.push({t:Math.min(...groups[g].map(ledT)),k:'saq',ls:groups[g]});
+  const al=D.allocs.filter(a=>a.accountId===ac.id&&allocOn(a));
+  for(const a of al)if(allocDone(a))items.push({t:a.settledAt||a.createdAt||0,k:'pl',v:allocPL(a)});
+  if(ac.status==='encerrada')items.push({t:ac.closedAt||Date.now(),k:'fecha'});
+  items.sort((x,y)=>x.t-y.t||(x.k==='fecha')-(y.k==='fecha'));
+  let B=0,dep=0,saq=0,pl=0,aj=0,real=0,lossCur=0;const capTot=()=>Object.values(cl).reduce((s,c)=>s+c.cap,0);
+  for(const it of items){
+    if(it.k==='dep'){const v=nnum(it.l.amount),c=C(it.l.clientId);B+=v;dep+=v;c.cap+=v;c.dep+=v;c.depBRL+=brlOf(it.l,cur,S)}
+    else if(it.k==='aj'){B+=it.v;aj+=it.v}
+    else if(it.k==='pl'){B+=it.v;pl+=it.v}
+    else if(it.k==='fecha'){lossCur+=capTot();for(const id in cl)cl[id].cap=0}
+    else if(it.k==='saq'){const S0=it.ls.reduce((s,l)=>s+nnum(l.amount),0);if(S0<=0)continue;
+      const r=Math.max(0,Math.min(S0,B-capTot()));B-=S0;saq+=S0;real+=r;
+      for(const l of it.ls){const c=C(l.clientId),s=nnum(l.amount);if(s<=0)continue;let ri=r*s/S0;const back=s-ri,cb=Math.min(back,c.cap);c.cap-=cb;ri+=back-cb;
+        const b=brlOf(l,cur,S);c.saq+=s;c.saqBRL+=b;c.lucro+=ri;const rb=b*ri/s;c.lucroBRL+=rb;if(rb>0.004)c.ev.push({t:ledT(l),k:'lucro',v:rb,acc:ac.id,ref:l})}}}
+  const pend=al.filter(a=>!allocDone(a)),emJogo=pend.reduce((s,a)=>s+nnum(a.stake),0);
+  const ct=capTot(),dt=Object.values(cl).reduce((s,c)=>s+c.dep,0),ids=Object.keys(cl);
+  const share=id=>ct>0.004?cl[id].cap/ct:dt>0?cl[id].dep/dt:ids.length?1/ids.length:0;
+  return{id:ac.id,house:ac.house,cur,status:ac.status,dep:R2(dep),saq:R2(saq),pl:R2(pl),aj:R2(aj),patr:R2(B),emJogo:R2(emJogo),saldo:R2(B-emJogo),cap:R2(ct),real:R2(real),lossCur:R2(lossCur),
+    nPend:pend.length,res:R2(B+saq-dep),cl,share}}
+/* sugestão de divisão de um saque (na moeda da conta) pelo capital de cada cliente dentro da conta */
+function suggestSplit(af,total){const ids=Object.keys(af.cl);const out={};let acc=0;ids.forEach((id,i)=>{const v=i===ids.length-1?R2(total-acc):R2(total*af.share(id));out[id]=v;acc+=v});return out}
+function computeAll(D,S,admins){const AF={};for(const ac of D.accounts)AF[ac.id]=accountFin(ac,D,S);
+  const FIN={};for(const u of D.users.filter(u=>u.role==='client'))FIN[u.id]=clientFin(u,D,S,admins,AF);return{AF,FIN}}
+function clientFin(user,D,S,admins,AF){const cid=user.id,agents=user.agentIds||[];
   const led=D.ledger.filter(l=>l.clientId===cid&&!l.void);
-  const al=D.allocs.filter(a=>a.clientId===cid&&allocOn(a));
-  const evs=[],A={};
-  for(const ac of accs){const items=[];
-    for(const l of led)if(l.accountId===ac.id&&(l.type==='deposito'||l.type==='saque'||l.type==='ajuste'))items.push({t:ledT(l),k:l.type,v:nnum(l.amount),ref:l});
-    for(const a of al)if(a.accountId===ac.id&&allocDone(a))items.push({t:a.settledAt||a.createdAt||0,k:'pl',v:allocPL(a)});
-    if(ac.status==='encerrada')items.push({t:ac.closedAt||Date.now(),k:'fecha'});
-    items.sort((x,y)=>x.t-y.t||(x.k==='fecha')-(y.k==='fecha'));
-    let dep=0,saq=0,pl=0,aj=0,B=0,cap=0,real=0,loss=0;
-    for(const it of items){
-      if(it.k==='deposito'){dep+=it.v;B+=it.v;cap+=it.v}
-      else if(it.k==='saque'){saq+=it.v;let r=Math.max(0,Math.min(it.v,B-cap));const back=it.v-r,cb=Math.min(back,cap);cap-=cb;r+=back-cb;B-=it.v;
-        if(r>0.004){real+=r;evs.push({t:it.t,k:'lucro',v:r,acc:ac.id,ref:it.ref})}}
-      else if(it.k==='ajuste'){aj+=it.v;B+=it.v}
-      else if(it.k==='pl'){pl+=it.v;B+=it.v}
-      else if(it.k==='fecha'){if(cap>0.004){loss+=cap;evs.push({t:it.t,k:'perda',v:cap,acc:ac.id})}cap=0}}
-    const pend=al.filter(a=>a.accountId===ac.id&&!allocDone(a));
-    const emJogo=pend.reduce((s,a)=>s+nnum(a.stake),0);
-    A[ac.id]={id:ac.id,house:ac.house,status:ac.status,dep:R2(dep),saq:R2(saq),pl:R2(pl),aj:R2(aj),patr:R2(B),emJogo:R2(emJogo),saldo:R2(B-emJogo),cap:R2(cap),real:R2(real),loss:R2(loss),nPend:pend.length,
-      res:R2(B+saq-dep)}}
-  let aportes=0,retiradas=0,dep=0,saq=0,custos=0;
+  let aportes=0,retiradas=0,custos=0,perdasL=0,depBRL=0,saqBRL=0;const evs=[];const A={};
   for(const l of led){const v=nnum(l.amount);
-    if(l.type==='aporte')aportes+=v;else if(l.type==='retirada')retiradas+=v;else if(l.type==='custo'){custos+=v;evs.push({t:ledT(l),k:'custo',v,ref:l})}
-    else if(l.type==='deposito'&&A[l.accountId])dep+=v;else if(l.type==='saque'&&A[l.accountId])saq+=v}
+    if(l.type==='aporte')aportes+=v;else if(l.type==='retirada')retiradas+=v;
+    else if(l.type==='custo'){custos+=v;evs.push({t:ledT(l),k:'custo',v,ref:l})}
+    else if(l.type==='perda'){perdasL+=v;evs.push({t:ledT(l),k:'perda',v,acc:l.accountId,ref:l})}}
+  let contas=0,emJogo=0,saldo=0;
+  for(const ac of D.accounts){if(!accClients(ac).includes(cid))continue;const af=AF[ac.id];if(!af)continue;const c=af.cl[cid]||{cap:0,dep:0,depBRL:0,saqBRL:0,lucroBRL:0,ev:[]};
+    depBRL+=c.depBRL;saqBRL+=c.saqBRL;for(const e of c.ev)evs.push(e);
+    const w=af.share(cid),rt=rateOf(af.cur,S),open=af.status!=='encerrada';
+    A[ac.id]={id:ac.id,house:ac.house,cur:af.cur,status:af.status,share:w,shared:accClients(ac).length>1,patr:af.patr,saldo:af.saldo,emJogo:af.emJogo,
+      myPatrBRL:R2(open?af.patr*w*rt:0),myEmJogoBRL:R2(open?af.emJogo*w*rt:0),myDep:R2(c.dep),myDepBRL:R2(c.depBRL),myCap:R2(c.cap),res:af.res,nPend:af.nPend};
+    if(open){contas+=af.patr*w*rt;emJogo+=af.emJogo*w*rt;saldo+=af.saldo*w*rt}}
   evs.sort((x,y)=>x.t-y.t);
   let carry=0,lucroReal=0,perdas=0,recup=0,comTot=0,cliPart=0;const com=[];
-  for(const e of evs){
-    if(e.k==='perda'||e.k==='custo'){carry+=e.v;perdas+=e.v;continue}
+  for(const e of evs){if(e.k==='perda'||e.k==='custo'){carry+=e.v;perdas+=e.v;continue}
     lucroReal+=e.v;const rec=Math.min(e.v,carry);carry-=rec;recup+=rec;const base=e.v-rec;
-    e.rec=rec;e.base=base;
     if(base>0.004){const s=splitCommission(base,admins,agents);const p=Object.values(s.parts).reduce((a,b)=>a+b,0);comTot+=p;cliPart+=s.cli;
       com.push({t:e.t,acc:e.acc,lucro:R2(e.v),rec:R2(rec),base:R2(base),cli:R2(s.cli),parts:Object.fromEntries(Object.entries(s.parts).map(([k,v])=>[k,R2(v)])),ref:e.ref,cid})}}
-  const open=Object.values(A).filter(a=>a.status!=='encerrada');
-  const caixa=aportes-retiradas-dep+saq-custos-comTot;
-  const contas=open.reduce((s,a)=>s+a.patr,0);
-  const banca=contas+caixa,investido=aportes-retiradas;
-  const emJogo=open.reduce((s,a)=>s+a.emJogo,0);
-  const plAp=al.filter(allocDone).reduce((s,a)=>s+allocPL(a),0);
+  const caixa=aportes-retiradas-depBRL+saqBRL-custos-comTot,banca=contas+caixa,investido=aportes-retiradas;
   return{cid,acc:A,evs,com,aportes:R2(aportes),retiradas:R2(retiradas),custos:R2(custos),caixa:R2(caixa),contas:R2(contas),banca:R2(banca),investido:R2(investido),
-    resultado:R2(banca-investido),emJogo:R2(emJogo),saldoContas:R2(contas-emJogo),plApostas:R2(plAp),lucroReal:R2(lucroReal),perdas:R2(perdas),recup:R2(recup),
-    carry:R2(carry),comTot:R2(comTot),cliPart:R2(cliPart)}}
-/* valor sugerido por aposta: simples = 1,5% da banca × unidades; sistema = 1% da banca × nº de apostas × unidades */
-function stakeFor(banca,units,kind,n,S){const pct=kind==='system'?(nnum(S.unitSys)||1)*(nnum(n)||1):(nnum(S.unitSimple)||1.5);return Math.max(0,Math.round(banca*pct/100*nnum(units)))}
+    resultado:R2(banca-investido),emJogo:R2(emJogo),saldoContas:R2(saldo),lucroReal:R2(lucroReal),perdas:R2(perdas),recup:R2(recup),carry:R2(carry),comTot:R2(comTot),cliPart:R2(cliPart)}}
+/* unidade padrão de uma conta = soma das unidades dos clientes dela, na moeda da conta */
+function accUnit(ac,D){const k=(ac.cur||'BRL')==='USD'?'unitUSD':'unitBRL';return R2(accClients(ac).reduce((s,id)=>s+nnum((D.users.find(u=>u.id===id)||{})[k]),0))}
+function defaultStake(kind,unit,n){if(kind==='multiple')return'';if(kind==='system')return R2(unit*2/3*(n||1));return R2(unit)}
 
-const SPORTS=['Futebol','CS2','Dota 2','LoL','Valorant','Outros'];
-const FP=['Over {m}','Under {m}','Handicap {m}','Over {m} time','Under {m} time'];
-const EP=['Over {m}','Under {m}','Player duels'];
-const SERIE=['Vencedor da série','Handicap de mapas','Over mapas','Under mapas','Placar exato'];
-const MOBA=['Vencedor do mapa','Over kills do mapa','Under kills do mapa','Handicap de kills','Over duração','Under duração','First blood'];
-const FPS_T=[['Kills do time',['Handicap de kills','Over kills time','Under kills time'],'T'],['Rounds',['Handicap de rounds','Over rounds','Under rounds','Pistol round'],'T'],['Mapas',['Vencedor da série','Vencedor do mapa','Handicap de mapas','Over mapas','Under mapas','Placar exato'],'T']];
-const mk=(ns,p,a='J')=>ns.map(m=>[m,p,a]);
-const RAW={
-  'Futebol':[...mk(['Chutes','Chutes no gol','Faltas','Faltas sofridas','Desarmes','Passes'],FP),['Cartões',['Recebe cartão','Over cartões','Under cartões','Handicap cartões','Over cartões time','Under cartões time'],'J'],...mk(['Escanteios','Impedimentos'],FP,'T'),['Gols',['Over gols','Under gols','Ambas marcam','Handicap asiático','Over gols time','Under gols time'],'T'],['Jogador marca',['Marca a qualquer momento','Marca o 1º gol','Dá assistência','Marca ou dá assistência'],'J'],['Resultado',['1X2','Dupla chance','Empate anula','Handicap asiático'],'T']],
-  'CS2':[...mk(['Kills','Headshots','Assists','Mortes','First kills','AWP kills'],EP),...FPS_T],
-  'Valorant':[...mk(['Kills','Assists','Mortes','First bloods'],EP),...FPS_T],
-  'Dota 2':[...mk(['Kills','Mortes','Assists','Last hits','GPM'],EP),['Mapa',[...MOBA,'Primeiro Roshan','Primeira torre'],'T'],['Série',SERIE,'T']],
-  'LoL':[...mk(['Kills','Mortes','Assists','CS (farm)'],EP),['Mapa',[...MOBA,'Over dragões','Under dragões','Over barões','Under barões','Over torres','Under torres'],'T'],['Série',SERIE,'T']],
-  'Outros':[]};
-const CAT={};for(const s in RAW)CAT[s]=RAW[s].map(([m,p,a])=>({m,a,l:p.map(x=>x.replace('{m}',m.toLowerCase()))}));
+/* ================= CATÁLOGO: esportes → mercados → submercados =================
+   Cada submercado tem um TIPO, que decide quais campos aparecem no formulário e como o nome é montado:
+   duel   = jogador x jogador (texto livre)                        ex.: elige +1,5 x insani mapa 2  /  Staehr > 9ine mapa 1
+   pick   = escolhe um dos times da partida; o outro vira o "contra" ex.: Liverpool -7,5 chutes x Sunderland / Furia ML x Spirit
+   team   = escolhe um dos times da partida (sem contra)            ex.: Milan under 10,5 faltas
+   player = nome de um jogador (texto)                              ex.: luchov over 13,5 kills mapa 1
+   sum    = dois jogadores somados                                  ex.: Miero + zeal under 11,5 kills mapa 1
+   game   = jogo todo, basta a partida                              ex.: Under 25,5 faltas
+   free   = texto livre (submercado criado na hora)                                                                */
 const ESP=['CS2','Dota 2','LoL','Valorant'];
-const PER={Futebol:['Jogo todo','1º tempo','2º tempo']},PER_E=['Mapa 1','Mapa 2','Mapa 3','Mapas 1-2','Mapas 1-3','Série'];
-const fixSub=s=>/^comparativa|^player duel/i.test(s||'')?'Player duels':(s||'');
-const dirOf=s=>/comparativa|player duel/i.test(s)?'Comparativa':/^over/i.test(s)?'Over':/^under/i.test(s)?'Under':/handicap/i.test(s)?'Handicap':/^ml\b/i.test(s)?'ML':/vencedor|1x2|dupla|empate anula/i.test(s)?'Vencedor':s?'Outro':'';
-const alvoOf=b=>{if(/\btime\b/i.test(b.sub||''))return'Time/jogo';const m=CAT[b.sport]?.find(x=>x.m===b.market);return m?(m.a==='J'?'Jogador':'Time/jogo'):'—'};
-const nz=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
-const fmtN=v=>String(v).replace('.',',');
-const label=b=>{if(b.opp&&/comparativa|player duel/i.test(b.sub||'')){const v=num(b.line);return(b.player||'?')+(v?' '+(v>0?'+':'')+fmtN(b.line):'')+(v?' x ':' > ')+b.opp+(b.maps?' · '+b.maps:'')}
-  const l=b.line!==''&&b.line!=null?' '+(num(b.line)>0&&/handicap/i.test(b.sub||'')?'+':'')+fmtN(b.line):'';
-  return(b.player||b.event||'?')+(b.opp?' x '+b.opp:'')+' · '+(b.sub||b.market||'?')+l+(b.maps?' ('+b.maps+')':'')};
-const SYN={'Chutes no gol':/chutes?\s+(?:no|ao|a)\s+gol|finaliza\w*\s+(?:no|ao)\s+gol|\bsot\b/i,'Chutes':/\bchutes?\b|finaliza\w*/i,'Faltas sofridas':/faltas?\s+sofridas?/i,'Faltas':/\bfaltas?(?:\s+cometidas)?\b/i,'Desarmes':/\bdesarmes?\b|\btackles?\b/i,'Passes':/\bpasses?\b/i,'Cartões':/cart[aã]o|cart[oõ]es|amarelos?/i,'Escanteios':/escanteios?|\bcantos?\b|\bcorners?\b/i,'Impedimentos':/impedimentos?/i,'Gols':/\bgols?\b|ambas marcam/i,'Jogador marca':/\bmarca\b|anytime/i,'Resultado':/\b1x2\b|dupla chance|empate anula/i,
-  'Kills do time':/kills?\s+(?:do\s+)?time\b|handicap\s+de\s+kills/i,'First kills':/first\s*kills?|\bfk\b|\bentry\b/i,'First bloods':/first\s*bloods?|\bfb\b/i,'AWP kills':/\bawp\b/i,'Headshots':/\bhs\b|headshots?/i,'Kills':/\bkills?\b|\babates?\b/i,'Assists':/\bassist\w*/i,'Mortes':/\bmortes?\b|\bdeaths?\b/i,'Last hits':/last\s*hits?|\blh\b/i,'GPM':/\bgpm\b/i,'CS (farm)':/\bfarm\b/i,'Rounds':/\brounds?\b|\bpistol\b/i,'Mapas':/\bmapas?\b|vencedor|placar/i,'Série':/s[ée]rie|vencedor|placar/i,'Mapa':/dura[cç][aã]o|first blood|roshan|torres?\b|drag[oõ]|bar[aã]o|bar[oõ]es/i};
-const PRI=['Chutes no gol','Faltas sofridas','Kills do time','First kills','First bloods','AWP kills','Headshots','Mapa'];
-const FUT=/\bchutes?\b|finaliza|\bfaltas?\b|escanteio|\bcantos?\b|cart[aã]o|cart[oõ]es|impedimento|desarmes?|\bgols?\b|ambas marcam|\b1x2\b/i;
-const VS=/\s+(?:x|vs\.?|versus)\s+|\s*>\s*/i;
-const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-function sportFromHist(lo){const m={};for(const b of bets)for(const n of[b.player,b.opp])if(n&&n.length>2)m[n.toLowerCase()]=b.sport;
-  for(const n in m)if(new RegExp('(^|[^\\w])'+reEsc(n)+'($|[^\\w])').test(lo))return m[n];return''}
-function pickSub(sport,market,dir,team,hasLine,maps){const L=((CAT[sport]||[]).find(x=>x.m===market)||{l:[]}).l;
-  if(dir==='Comparativa')return'Player duels';
-  if(dir==='ML'){if(market==='Mapas'||market==='Série')return/^mapa \d/i.test(maps)?'Vencedor do mapa':'Vencedor da série';return L.find(l=>/^ml\b/i.test(l))||('ML '+market.toLowerCase()).trim()}
-  if(!dir)return'';return L.find(l=>dirOf(l)===dir&&/\btime\b/i.test(l)===team)||L.find(l=>dirOf(l)===dir)||(dir+' '+market.toLowerCase()).trim()}
-const TIME_RE=/(?:^|\s)([01]?\d|2[0-3])(?::([0-5]\d)|h([0-5]\d)?)(?=\s|$)/i;
-function parseLine(t,ctx={}){const b=blank(),lo=t.toLowerCase();let r=' '+t+' ',dir='',gotDate=false,gotBook=false;
-  const take=re=>{const m=r.match(re);if(m)r=r.replace(m[0],' ');return m};
-  let m=take(/\(([^)]*)\)/);if(m)b.note=m[1].trim();
-  m=take(/@\s*(\d+(?:[.,]\d+)?)/)||take(/\bodds?\s*(\d+(?:[.,]\d+)?)/i);if(m)b.odds=num(m[1]);
-  m=take(/(\d+(?:[.,]\d+)?)\s*u(?:nid\w*)?\b/i);if(m)b.stake=num(m[1]);
-  m=take(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);if(m){const y=m[3]?(m[3].length===2?'20'+m[3]:m[3]):today().slice(0,4);b.date=`${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;gotDate=true}
-  if(take(/(?:^|\s)amanh[ãa](?=\s|$)/i)){b.date=addDays(today(),1);gotDate=true}else if(take(/\bhoje\b/i))gotDate=true;
-  m=take(TIME_RE);if(m)b.time=m[1].padStart(2,'0')+':'+(m[2]||m[3]||'00');
-  for(const bk of S.books)if(new RegExp('(^|[^\\w])'+reEsc(bk.toLowerCase())+'($|[^\\w])').test(lo)){b.book=bk;r=r.replace(new RegExp(reEsc(bk),'i'),' ');gotBook=true;break}
-  if(take(/\b(?:valorant|valo|vct)\b/i))b.sport='Valorant';else if(take(/\bdota\s*2?\b/i))b.sport='Dota 2';else if(take(/\blol\b|league of legends/i))b.sport='LoL';else if(take(/\bcs\s*2?\b|\bcsgo\b/i))b.sport='CS2';
-  else if(take(/\bfutebol\b/i)||FUT.test(r))b.sport='Futebol';else{const h=ctx.sport||sportFromHist(lo+' '+(ctx.event||'').toLowerCase());const espKw=/\bkills?\b|\bmapas?\b|\bmap\s*\d|\brounds?\b|headshots?|\bhs\b|\bawp\b|first\s*(?:kills?|bloods?)|\bassists?\b|\bmortes?\b|\bdeaths?\b/i.test(r);b.sport=h||((r.split(VS).length===2||espKw)&&!ESP.includes(defSport())?'CS2':defSport())}
-  const esp=ESP.includes(b.sport);
-  if(esp){m=take(/\b(?:mapas?|m)\s*(\d)\s*[-–a]\s*(\d)\b/i);if(m)b.maps=`Mapas ${m[1]}-${m[2]}`;else{m=take(/\b(?:mapa|m)\s*(\d)\b/i);if(m)b.maps=`Mapa ${m[1]}`;else if(take(/\bs[ée]rie\s+(?:toda|inteira)\b/i))b.maps='Série'}}
-  else if(b.sport==='Futebol'){if(take(/\b1\s*[º°o]?\s*t(?:empo)?\b|primeiro tempo|\bht\b/i))b.maps='1º tempo';else if(take(/\b2\s*[º°o]?\s*t(?:empo)?\b|segundo tempo/i))b.maps='2º tempo'}
-  if(take(/✅|✔\uFE0F?|\bgreen\b/i))b.result='win';else if(take(/❌|✖\uFE0F?|\bred\b/i))b.result='loss';else if(take(/\b(?:void|devolvida|reembolso)\b/i))b.result='void';
-  m=take(/\b(?:over|mais\s+de)\s*(\d+(?:[.,]\d+)?)/i)||take(/\bo\s?(\d+[.,]5)\b/i);if(m){dir='Over';b.line=num(m[1])}
-  else{m=take(/\b(?:under|menos\s+de)\s*(\d+(?:[.,]\d+)?)/i)||take(/\bu\s?(\d+[.,]5)\b/i);if(m){dir='Under';b.line=num(m[1])}
-  else{m=take(/\b(?:hc|handicap|ah)\s*([+-]?\d+(?:[.,]\d+)?)/i);if(m){dir='Handicap';b.line=num(m[1])}else if(take(/\bml\b/i))dir='ML'}}
-  const ms=(CAT[b.sport]||[]).map(x=>x.m).sort((a,c)=>PRI.includes(c)-PRI.includes(a));
-  for(const mm of ms){const re=SYN[mm];if(re&&re.test(r)){b.market=mm;r=r.replace(re,' ');break}}
-  const team=!!take(/\b(?:do\s+|da\s+)?time\b/i);
-  const vs=r.split(VS);
-  if(esp&&vs.length===2){dir='Comparativa';m=vs[1].match(/([+-]\d+(?:[.,]\d+)?)/)||vs[0].match(/([+-]\d+(?:[.,]\d+)?)/);
-    if(m&&b.line==='')b.line=num(m[1]);if(b.line==='')b.line=0;vs[0]=vs[0].replace(/[+-]\d+(?:[.,]\d+)?/,' ');vs[1]=vs[1].replace(/[+-]\d+(?:[.,]\d+)?/,' ');
-    b.player=vs[0].replace(/\s+/g,' ').trim();b.opp=vs[1].replace(/\s+/g,' ').trim()}
-  else if(vs.length===2)b.event=vs.map(x=>x.replace(/\s+/g,' ').trim()).join(' x ');
-  else{if(!dir){m=r.match(/(?:^|\s)([+-]\d+(?:[.,]\d+)?)(?=\s|$)/);if(m){dir='Handicap';b.line=num(m[1]);r=r.replace(m[1],' ')}}b.player=r.replace(/\s+/g,' ').trim()}
-  if(!b.market&&esp&&dir==='ML')b.market='Mapas';
-  if(!b.market&&esp&&dir&&dir!=='Handicap')b.market='Kills';
-  b.sub=pickSub(b.sport,b.market,dir,team,b.line!==''&&!(dir==='Comparativa'&&num(b.line)===0),b.maps);
-  if(!b.time&&ctx.time)b.time=ctx.time;if(!gotDate&&ctx.date)b.date=ctx.date;if(!b.event&&ctx.event)b.event=ctx.event;if(!gotBook&&ctx.book)b.book=ctx.book;
-  return norm(b)}
-function parseBlock(text){const out=[],ctx={};
-  for(const raw of text.split('\n')){const t=raw.replace(/[\u2060\u200b\u00a0]/g,' ').replace(/^\s*[-•*–·]+\s*/,'').trim();if(!t)continue;
-    const isBet=/@\s*\d|\bodds?\s*\d|\d[.,]\d|\d\s*u\b|✅|❌|\b(over|under|hc|handicap|ml)\b|>/i.test(t);
-    if(!isBet){let m;
-      if(m=t.match(/^([01]?\d|2[0-3])(?::([0-5]\d)|h([0-5]\d)?)h?$/i)){ctx.time=m[1].padStart(2,'0')+':'+(m[2]||m[3]||'00');continue}
-      if(/^hoje$/i.test(t)){ctx.date=today();continue}if(/^amanh[ãa]$/i.test(t)){ctx.date=addDays(today(),1);continue}
-      if(m=t.match(/^(\d{1,2})\/(\d{1,2})$/)){ctx.date=`${today().slice(0,4)}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;continue}
-      if(m=t.match(/^([\w .-]{2,24}):$/)){const k=S.books.find(x=>x.toLowerCase()===m[1].trim().toLowerCase());ctx.book=k||m[1].trim();continue}
-      if(/\s(?:x|vs\.?|versus)\s/i.test(t)){ctx.event=t.split(/\s+(?:x|vs\.?|versus)\s+/i).map(x=>x.trim()).join(' x ');const s=sportFromHist(t.toLowerCase());if(s)ctx.sport=s;else delete ctx.sport;continue}}
-    const pb=parseLine(t,ctx);if(ctx.event&&!ctx.sport&&ESP.includes(pb.sport))ctx.sport=pb.sport;/* apostas seguintes da mesma partida herdam o esporte */
-    out.push({...pb,raw:t})}
-  return out}
+const SPORTS_BASE=['Futebol','CS2','Dota 2','LoL','Valorant'];
+const futStat=(m,w)=>({m,w,subs:[['Handicap '+w,'pick'],['Over '+w,'game'],['Under '+w,'game'],['Over '+w+' time','team'],['Under '+w+' time','team'],['ML '+w,'pick']]});
+const espPlayer=(m,w)=>({m,w,subs:[['Over '+w,'player'],['Under '+w,'player'],['Duelo de '+w,'duel']]});
+const CAT={
+  'Futebol':[futStat('Chutes','chutes'),futStat('Chutes no gol','chutes no gol'),futStat('Faltas','faltas'),futStat('Impedimentos','impedimentos'),futStat('Escanteios','escanteios'),futStat('Cartões','cartões'),
+    {m:'Resultado',w:'',subs:[['ML','pick'],['Dupla chance','pick'],['Handicap asiático','pick'],['Classificar','team'],['Ganhar nos pênaltis','team']]},
+    {m:'Gols',w:'gols',subs:[['Over gols','game'],['Under gols','game'],['Over gols time','team'],['Under gols time','team'],['Ambas marcam','game']]}],
+  'CS2':[{m:'Kills',w:'kills',subs:[['Player duels','duel'],['Over kills','player'],['Under kills','player'],['Over kills somados','sum'],['Under kills somados','sum']]},
+    espPlayer('First kills','first kills'),espPlayer('AWP kills','awp kills'),espPlayer('Headshots','hs'),espPlayer('Assists','assists'),
+    {m:'Vencedor',w:'',subs:[['ML','pick'],['Handicap de mapas','pick'],['Handicap de rounds','pick']]},
+    {m:'Rounds',w:'rounds',subs:[['Over rounds','game'],['Under rounds','game']]},
+    {m:'Kills do time',w:'kills',subs:[['Over kills time','team'],['Under kills time','team'],['Handicap de kills','pick']]}],
+  'Dota 2':[{m:'Kills',w:'kills',subs:[['Player duels','duel'],['Over kills','player'],['Under kills','player'],['Over kills somados','sum'],['Under kills somados','sum']]},
+    {m:'Kills do mapa',w:'kills',subs:[['Over kills do mapa','game'],['Under kills do mapa','game'],['Over kills time','team'],['Under kills time','team'],['Handicap de kills','pick']]},
+    {m:'Vencedor',w:'',subs:[['ML','pick'],['Handicap de mapas','pick']]},
+    {m:'Duração',w:'min',subs:[['Over duração','game'],['Under duração','game']]},
+    {m:'First blood',w:'first blood',subs:[['First blood time','team']]}]};
+CAT['LoL']=CAT['Dota 2'];
+CAT['Valorant']=[CAT['CS2'][0],espPlayer('First kills','first kills'),espPlayer('Headshots','hs'),CAT['CS2'][5],CAT['CS2'][6]];
+/* adições do admin ficam em S.custom = {sports:[], markets:{esporte:[mercado]}, subs:{'esporte|mercado':[[sub,tipo]]}} */
+const CU=()=>S.custom||{sports:[],markets:{},subs:{}};
+const sportsList=()=>[...new Set([...SPORTS_BASE,...(CU().sports||[])])];
+const marketsOf=sp=>[...new Set([...(CAT[sp]||[]).map(x=>x.m),...((CU().markets||{})[sp]||[])])];
+const mkInfo=(sp,m)=>(CAT[sp]||[]).find(x=>x.m===m);
+function subsOf(sp,m){const base=(mkInfo(sp,m)?.subs)||[];const add=((CU().subs||{})[sp+'|'+m]||[]);const seen=new Set();return[...base,...add].filter(([s])=>!seen.has(s)&&seen.add(s))}
+function subType(sp,m,s){const f=subsOf(sp,m).find(x=>x[0]===s);if(f)return f[1];
+  const l=(s||'').toLowerCase();if(/somad/.test(l))return'sum';if(/duel|comparativ/.test(l))return ESP.includes(sp)?'duel':'pick';
+  if(/handicap|^ml\b/.test(l))return'pick';if(/ time\b/.test(l))return'team';if(/^(over|under)/.test(l))return ESP.includes(sp)?'player':'game';return'free'}
+/* palavra do mercado usada no nome (kills, faltas…) */
+function mkWord(sp,m){const i=mkInfo(sp,m);if(i)return i.w;return(m||'').toLowerCase()}
+const decBR=v=>{if(v===''||v==null)return'';const n=num(v);return String(n).replace('.',',')};
+const sgnL=v=>{const n=num(v);return(n>0?'+':'')+decBR(n)};
+const mapTxt=l=>l.maps?' '+l.maps.toLowerCase():'';
+/* nome no padrão do Rafael (sem casa, odd ou unidade) */
+function legName(l){if(!l)return'';if(l.name&&l.manualName)return l.name;
+  const t=subType(l.sport,l.market,l.sub),w=mkWord(l.sport,l.market),s=(l.sub||'').toLowerCase(),ln=l.line!==''&&l.line!=null,dir=/^under/.test(s)?'under':/^over/.test(s)?'over':'';
+  const p=l.player||'',o=l.opp||'';
+  if(t==='duel'){const wd=/first|awp|hs|assist/.test(w)?' '+w:'';return(!ln||num(l.line)===0?`${p} > ${o}`:`${p} ${sgnL(l.line)} x ${o}`)+wd+mapTxt(l)}
+  if(t==='sum')return`${p} + ${o} ${dir} ${decBR(l.line)} ${w}`.replace(/\s+/g,' ').trim()+mapTxt(l);
+  if(t==='player')return`${p} ${dir} ${decBR(l.line)} ${w}`.replace(/\s+/g,' ').trim()+mapTxt(l);
+  if(t==='pick'){if(/^ml\b/.test(s))return ESP.includes(l.sport)?`${p} ML x ${o}${mapTxt(l)}`:`${p} ML${w?' '+w:''}`;
+    if(/dupla/.test(s))return`${p} ou empate`;
+    return`${p} ${ln?sgnL(l.line)+' ':''}${w?w+' ':''}x ${o}`.replace(/\s+/g,' ').trim()+mapTxt(l)}
+  if(t==='team'){if(/classificar/.test(s))return`${p} classifica`;if(/pênaltis|penaltis/.test(s))return`${p} ganhar nos pênaltis`;
+    return`${p} ${dir} ${decBR(l.line)} ${w}`.replace(/\s+/g,' ').trim()+mapTxt(l)}
+  if(t==='game'){if(/ambas/.test(s))return'Ambas marcam';const d=dir?dir[0].toUpperCase()+dir.slice(1):'';return`${d} ${decBR(l.line)} ${w}`.replace(/\s+/g,' ').trim()+mapTxt(l)}
+  return`${p?p+' ':''}${l.sub||l.market||''}${ln?' '+decBR(l.line):''}${o?' x '+o:''}`.trim()+mapTxt(l)}
+const nz=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const SPORTS=SPORTS_BASE;
 
 /* ================= CONFIGURAÇÃO ================= */
 const FB={apiKey:'AIzaSyBFZV9GJD-gkg7b7DvUWb4upRzl1QmRiTg',authDomain:'mesa-apostas.firebaseapp.com',projectId:'mesa-apostas',storageBucket:'mesa-apostas.firebasestorage.app',messagingSenderId:'307614993264',appId:'1:307614993264:web:0638f994b3208e20b95db5'};
@@ -339,9 +342,9 @@ const QS=new URLSearchParams(location.search);
 const DEMO=QS.has('demo');
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 /* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
-const BUILD='1797114574';
+const BUILD='1797117645';
 async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
-  if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!drafts.length&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
+  if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!F&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
 if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
 setTimeout(checkUpdate,1500);setInterval(checkUpdate,5*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 
@@ -350,7 +353,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const RES={pending:'Pendente',win:'Green',hw:'½ Green',void:'Devolvida',hl:'½ Red',loss:'Red',done:'Encerrado',canceled:'Cancelada'};
 const ROLE={admin:'Administrador',agent:'Agente',client:'Cliente'};
-const LT={aporte:'Aporte do cliente',retirada:'Devolução ao cliente',deposito:'Depósito na casa',saque:'Saque da casa',custo:'Custo',ajuste:'Ajuste de saldo'};
+const LT={perda:'Prejuízo de conta encerrada',aporte:'Aporte do cliente',retirada:'Devolução ao cliente',deposito:'Depósito na casa',saque:'Saque da casa',custo:'Custo',ajuste:'Ajuste de saldo'};
 const COSTK=['Celular','Chip','Recarga','Outro'];
 const today=()=>new Date().toLocaleDateString('sv-SE');
 const nowHM=()=>new Date().toTimeString().slice(0,5);
@@ -389,7 +392,7 @@ const inp=(name,v,type='text',extra='')=>`<input name="${name}" type="${type}" v
 
 /* ================= ESTADO ================= */
 let D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};
-let S={books:['Bet365','Betano','Superbet','1win','Thunderpick'],book:'Bet365',sport:'CS2',unitSimple:1.5,unitSys:1,worker:'https://mesa-tg.rafaelcoutinhoraposo.workers.dev',bot:'SilvioBorbaBot'};
+let S={houses:[],book:'1win',sport:'CS2',usdRate:5,unitBRL:50,unitUSD:10,custom:{sports:[],markets:{},subs:{}},worker:'https://mesa-tg.rafaelcoutinhoraposo.workers.dev',bot:'SilvioBorbaBot'};
 let ME=null,bets=[],FIN={},drafts=[];
 const isA=()=>ME?.role==='admin',isG=()=>ME?.role==='agent',isC=()=>ME?.role==='client',isStaff=()=>isA()||isG();
 const U=id=>D.users.find(u=>u.id===id);
@@ -399,8 +402,8 @@ const clients=()=>D.users.filter(u=>u.role==='client'&&(isA()||isC()||(u.agentId
 const agentsAll=()=>D.users.filter(u=>u.role==='agent');
 const ACC=id=>D.accounts.find(a=>a.id===id);
 const PRIV=id=>D.accpriv.find(a=>a.id===id)||{};
-const accName=a=>a?(a.house+(a.nick?' · '+a.nick:'')):'—';
-function recompute(){bets=D.bets;/* casas das contas cadastradas pelos agentes também são reconhecidas */for(const a of D.accounts)if(a.house&&!S.books.some(b=>b.toLowerCase()===a.house.trim().toLowerCase()))S.books=[...S.books,a.house.trim()];FIN={};const adm=admins();for(const c of D.users.filter(u=>u.role==='client'))FIN[c.id]=clientFin(c.id,D,adm)}
+let AF={};
+function recompute(){bets=D.bets;for(const a of D.accounts){if(!a.cur)a.cur=curOf(a.house);if(!a.clientIds)a.clientIds=accClients(a)}const r=computeAll(D,S,admins());AF=r.AF;FIN=r.FIN}
 
 /* ================= BANCO (Firebase ou demonstração) ================= */
 let FS=null,AU=null,fb={},secAuth=null;
@@ -440,7 +443,7 @@ async function boot(){
   secAuth=auth.getAuth(app.initializeApp(FB,'sec'));
   let meUnsub=null;
   auth.onAuthStateChanged(AU,async user=>{stopListen();if(meUnsub){meUnsub();meUnsub=null}
-    if(!user){ME=null;D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};FIN={};drafts=[];closeModal();$('#main').innerHTML='';showLogin();return}
+    if(!user){ME=null;D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};FIN={};F=null;closeModal();$('#main').innerHTML='';showLogin();return}
     $('#gate').innerHTML='<div class="empty">Carregando…</div>';
     meUnsub=fb.onSnapshot(fb.doc(FS,'users',user.uid),{includeMetadataChanges:true},s=>{if(s.metadata.hasPendingWrites||AU.currentUser?.uid!==user.uid)return;const was=ME?.role;
       if(!s.exists()){$('#gate').innerHTML=`<div class="card login"><h2>Usuário sem cadastro</h2><p class="sub">Peça ao administrador para cadastrar você.</p><button class="btn" id="out">Sair</button></div>`;$('#out').onclick=()=>fb.signOut(AU);return}
@@ -469,7 +472,8 @@ function listen(){stopListen();listenGen++;const parts={};const q=fb.query,c=n=>
   else if(isG()){L('users','staff',q(c('users'),w('role','in',['admin','agent'])));L('users','mine',q(c('users'),w('agentIds','array-contains',ME.id)));L('bets','all',c('bets'));
     for(const n of ['allocs','accounts','accpriv','ledger'])L(n,'mine',q(c(n),w('agentIds','array-contains',ME.id)));L('phones','all',c('phones'));L('chips','all',c('chips'))}
   else{L('users','staff',q(c('users'),w('role','in',['admin','agent'])));L('bets','all',c('bets'));
-    for(const n of ['allocs','accounts','ledger'])L(n,'mine',q(c(n),w('clientId','==',ME.id)))}
+    for(const n of ['allocs','accounts'])L(n,'mine',q(c(n),w('clientIds','array-contains',ME.id)));
+    L('ledger','mine',q(c('ledger'),w('clientId','==',ME.id)));L('ledger','acc',q(c('ledger'),w('clientIds','array-contains',ME.id)))}
   afterData()}
 function afterData(){if(!ME||(!DEMO&&!AU?.currentUser))return;if(DEMO)ME=D.users.find(u=>u.id===ME.id)||ME;else{const i=D.users.findIndex(u=>u.id===ME.id);if(i>=0)D.users[i]=ME;else D.users.push(ME)}recompute();$('#gate').innerHTML='';$('#nav').hidden=$('#main').hidden=false;
   $('#who').innerHTML=`<div class="nm"><b>${esc(ME.name)}</b><span>${ROLE[ME.role]}</span></div><button class="out" id="logout">Sair</button>`;if(!tgWatched){tgWatched=true;setTimeout(tgWatch,500)}$('#logout').onclick=()=>DEMO?toast('Na demonstração não tem login: use "Ver como" no topo para trocar de pessoa'):fb.signOut(AU);render()}
@@ -501,329 +505,441 @@ function render(){if(!ME)return;const r=route();const pend=visBets().filter(b=>b
   ({apostas:vApostas,hist:vHist,clientes:vClientes,cliente:vCliente,contas:vContas,aparelhos:vAparelhos,comissoes:vComissoes,equipe:vEquipe,ajustes:vAjustes,inicio:vInicio,extrato:vExtrato,notif:vNotif}[r.v]||vApostas)(r.arg)}
 
 /* ================= APOSTAS ================= */
-const defSport=()=>SPORTS.includes(S.sport)?S.sport:'CS2';
-const blank=()=>({date:today(),time:'',sport:defSport(),book:S.book||S.books[0]||'',event:'',player:'',opp:'',market:'',sub:'',line:'',maps:'',odds:'',stake:1,result:'pending',note:''});
-function norm(r){const b={...blank(),...Object.fromEntries(Object.entries(r||{}).filter(([k,v])=>v!=null))};
-  ['odds','stake','line'].forEach(k=>{if(b[k]!==''&&b[k]!=null){const s=String(b[k]).trim();b[k]=s===''?'':num(s)}});
-  ['raw','event','player','opp','market','sub','maps','note','sport','book','date','time'].forEach(k=>b[k]=String(b[k]??'').trim());
-  if(!SPORTS.includes(b.sport)){const f=SPORTS.find(s=>s.toLowerCase()===b.sport.toLowerCase());b.sport=f||'Outros'}
-  b.sub=fixSub(b.sub);
-  if(b.time&&!/^\d\d:\d\d$/.test(b.time)){const m=b.time.match(/(\d{1,2})\D?(\d{2})?/);b.time=m?String(Math.min(23,+m[1])).padStart(2,'0')+':'+(m[2]||'00'):''}
-  if(!/^\d{4}-\d\d-\d\d$/.test(b.date))b.date=today();return b}
-const betTitle=b=>b.kind==='system'?(b.raw||'Sistema')+` · sistema ${b.sysK||'?'}/${b.sysN||'?'}`:(b.raw||label(b));
+const defDate=()=>new Date().getHours()>=18?addDays(today(),1):today();
+const HOUSES_DEF=[{name:'1win',cur:'USD'},{name:'Thunderpick',cur:'USD'},{name:'Betgreen',cur:'BRL'}];
+const houses=()=>{const h=[...(S.houses&&S.houses.length?S.houses:HOUSES_DEF)];for(const a of D.accounts)if(a.house&&!h.some(x=>sameHouse(x.name,a.house)))h.push({name:a.house,cur:a.cur||'BRL'});return h};
+const curOf=house=>(houses().find(h=>sameHouse(h.name,house))||{}).cur||'BRL';
+const SYM={USD:'US$',BRL:'R$'};
+const mc=(v,cur)=>(SYM[cur]||'R$')+' '+Math.abs(num(v)).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const mcs=(v,cur)=>sg(v)+mc(v,cur);
+const sameHouse=(a,h)=>String(a||'').trim().toLowerCase()===String(h||'').trim().toLowerCase();
+const accCur=a=>a?.cur||curOf(a?.house);
+const accName=a=>a?(a.house+(a.nick?' · '+a.nick:'')):'—';
+const accWho=a=>accClients(a).map(uname).join(', ');
+/* aposta antiga (sem seleções) vira uma aposta simples de 1 seleção */
+function legsOf(b){if(b.legs&&b.legs.length)return b.legs;const t=(b.event||'').split(/\s+x\s+/i);
+  return[{date:b.date,time:b.time,sport:b.sport,ta:t[0]||'',tb:t[1]||'',market:b.market,sub:b.sub,player:b.player,opp:b.opp,line:b.line,odds:b.odds,maps:b.maps,result:b.kind==='system'?b.result:b.result,name:b.raw||''}]}
+const legT=l=>(l.date||'')+' '+(l.time||'99:99');
+const legsSorted=b=>[...legsOf(b)].sort((x,y)=>legT(x).localeCompare(legT(y)));
+const legLabel=l=>l.name||legName(l);
+const multiOdd=b=>legsOf(b).reduce((p,l)=>p*(num(l.odds)||1),1);
+const betTitle=b=>b.kind==='system'?`Sistema ${b.sysK||'?'}/${legsOf(b).length}`:b.kind==='multiple'?`Múltipla · ${legsOf(b).length} seleções`:legLabel(legsOf(b)[0]);
+const betEvent=b=>{const l=legsOf(b)[0];return l.ta&&l.tb?l.ta+' x '+l.tb:(b.event||'')};
+const betKey=b=>{const ls=legsSorted(b);return ls.length?legT(ls[0]):(b.date||'')+' '+(b.time||'')};
 const allocsOf=id=>D.allocs.filter(a=>a.betId===id);
 const liveAllocs=id=>allocsOf(id).filter(allocOn);
 function visBets(){if(isA())return D.bets;const ids=new Set(D.allocs.map(a=>a.betId));return D.bets.filter(b=>ids.has(b.id))}
-const ascKey=b=>(b.date||'')+' '+(b.time||'99:99');
-const byAsc=(a,b)=>ascKey(a).localeCompare(ascKey(b))||(a.createdAt||0)-(b.createdAt||0);
-const byDesc=(a,b)=>((b.date||'')+(b.time||'')).localeCompare((a.date||'')+(a.time||''))||(b.createdAt||0)-(a.createdAt||0);
+const byAsc=(a,b)=>betKey(a).localeCompare(betKey(b))||(a.createdAt||0)-(b.createdAt||0);
+const byDesc=(a,b)=>betKey(b).localeCompare(betKey(a))||(b.createdAt||0)-(a.createdAt||0);
 function dayLabel(d){const t=today();if(d===t)return'Hoje';if(d===addDays(t,1))return'Amanhã';if(d===addDays(t,-1))return'Ontem';
   const x=new Date(d+'T12:00');return isNaN(x)?d:x.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'})}
 const tagRes=r=>`<span class="tag t-${r}">${RES[r]||r}</span>`;
-function sumAl(L){let st=0,pl=0,ret=0;for(const a of L){if(!allocOn(a))continue;st+=num(a.stake);pl+=allocPL(a)}return{st,pl,n:L.filter(allocOn).length}}
-const unitPL=b=>{if(b.kind==='system'||b.status==='canceled')return 0;const u=num(b.units)||1,o=num(b.odds);return b.result==='win'?u*(o-1):b.result==='hw'?u*(o-1)/2:b.result==='loss'?-u:b.result==='hl'?-u/2:0};
+/* valores de uma aposta para quem está vendo: admin/agente = contas inteiras; cliente = a parte estimada dele (em R$) */
+function sumAl(L){let st=0,pl=0,n=0;for(const a of L){if(!allocOn(a))continue;const ac=ACC(a.accountId),rt=rateOf(a.cur||accCur(ac),S);
+  const w=isC()?(FIN[ME.id]?.acc[a.accountId]?.share??1):1;st+=num(a.stake)*rt*w;pl+=allocPL(a)*rt*w;n++}return{st,pl,n}}
+function curTotals(L){const t={};for(const a of L){if(!allocOn(a))continue;const c=a.cur||accCur(ACC(a.accountId));t[c]=(t[c]||0)+num(a.stake)}return Object.entries(t).map(([c,v])=>mc(v,c)).join(' + ')}
 
+/* ---- tela de apostas ---- */
+let F=null;/* formulário aberto */
 function vApostas(){const m=$('#main');
-  m.innerHTML=(isA()?`<section class="card"><h1>Nova aposta</h1><p class="sub">Escreva como na caderneta, uma por linha. Depois de revisar, cada cliente recebe 1 unidade (${String(S.unitSimple).replace('.',',')}% da banca) na conta dele da casa escolhida; dá pra mudar cliente por cliente.</p>
-    <textarea id="q" placeholder="17:00&#10;Heroic x FaZe&#10;frozen +1.5 x broky mapa 1 @1.90 bet365"></textarea>
-    <div class="row" style="margin-top:10px"><button class="btn pri" id="rev">Revisar</button><button class="btn" id="sysb">+ Sistema</button><span class="hint" id="qhint"></span></div>
-    <div id="drafts"></div></section>`:'')+
+  m.innerHTML=(isA()?`<div class="row" style="justify-content:space-between;margin-bottom:6px"><h1>Apostas</h1>${F?'':'<button class="btn pri" id="newbet">+ Registrar aposta</button>'}</div><div id="form"></div>`:'<h1>Apostas</h1>')+
    `<div class="sec"><h2>Pendentes</h2><span class="sub" id="psum"></span></div><div id="plist"></div>`;
-  if(isA()){$('#rev').onclick=()=>{const t=$('#q').value.trim();if(!t){toast('Escreva pelo menos uma aposta');return}drafts=parseBlock(t).map(b=>mkDraft(b,'simple'));rDrafts()};
-    $('#sysb').onclick=()=>{drafts.push(mkDraft({...blank(),raw:'',sysK:'',sysN:''},'system'));rDrafts()};
-    $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('#rev').click()}});
-    rDrafts()}
+  if(isA()){$('#newbet')?.addEventListener('click',()=>{F=newForm();vApostas()});rForm()}
   rPend()}
 
-/* ---- rascunhos com distribuição por cliente ---- */
-function mkDraft(b,kind){const d={...b,kind,units:num(b.stake)||1};delete d.stake;d.allocs=buildAllocs(d,[]);return d}
-const sameHouse=(a,h)=>String(a||'').trim().toLowerCase()===String(h||'').trim().toLowerCase();
-function openAccs(cid,house){return D.accounts.filter(a=>a.clientId===cid&&a.status!=='encerrada'&&(!house||sameHouse(a.house,house)))}
-function buildAllocs(d,prev){return D.users.filter(u=>u.role==='client'&&u.active!==false).sort((a,b)=>a.name.localeCompare(b.name)).map(c=>{
-  const p=prev.find(x=>x.cid===c.id)||{};const accs=openAccs(c.id,d.book);const acc=accs.some(a=>a.id===p.acc)?p.acc:(accs[0]?.id||'');
-  const banca=FIN[c.id]?.banca||0;const units=p.mU?p.units:d.units;
-  const sug=stakeFor(banca,units,d.kind,d.sysN,S);const stake=p.mS?p.stake:'';
-  const auto=!!acc&&banca>0&&!accs.find(a=>a.id===acc)?.limited;const on=p.mOn?(p.on&&!!acc):auto;
-  return{cid:c.id,acc,on,units,stake,sug,odds:p.mO?p.odds:d.odds,line:p.mL?p.line:d.line,mU:p.mU,mS:p.mS,mO:p.mO,mL:p.mL,mOn:p.mOn}})}
-const DF=[['raw','Nome da aposta (como você escreveu)','text',1],['date','Data do jogo','date'],['time','Hora','time'],['sport','Esporte','sport'],['book','Casa','book'],['event','Partida','text'],['player','Jogador / time','text'],['opp','Contra','text'],['market','Mercado','text'],['sub','Tipo de aposta','text'],['line','Linha / handicap','text'],['maps','Mapas / período','text'],['odds','Odd','num'],['units','Unidades (todos)','num'],['note','Notas','text']];
-const SF=[['raw','Nome do sistema','text',1],['date','Data do jogo','date'],['time','Hora','time'],['sport','Esporte','sport'],['book','Casa','book'],['sysK','Acertos (ex.: 3)','num'],['sysN','Apostas no sistema (ex.: 7)','num'],['units','Unidades (todos)','num'],['note','Notas','text']];
-function bfield([k,lab,t,wide],v,attr){let i;
-  if(t==='sport'||t==='book'){const arr=t==='sport'?SPORTS:S.books;i=`<select ${attr} data-f="${k}">${opt([...new Set([...arr,v].filter(Boolean))],v)}</select>`}
-  else i=`<input ${attr} data-f="${k}" type="${t==='date'||t==='time'?t:'text'}" ${t==='num'?'inputmode="decimal"':''} value="${esc(v??'')}">`;
-  return fld(lab,i,wide)}
-function allocTable(d,i){const rows=d.allocs.map((a,j)=>{const c=U(a.cid),f=FIN[a.cid]||{},accs=openAccs(a.cid,d.book),A=f.acc?.[a.acc];
-    const warn=a.on&&A&&num(a.stake)>A.saldo+0.004;
-    return`<tr${a.on?'':' style="opacity:.55"'}><td><input type="checkbox" data-i="${i}" data-j="${j}" data-a="on" ${a.on?'checked':''} ${accs.length?'':'disabled'} aria-label="Incluir ${esc(c?.name)}" style="width:20px;min-height:0"></td>
-    <td><b>${esc(c?.name)}</b><div class="hint">banca ${rs(f.banca||0)}</div></td>
-    <td>${accs.length?`<select data-i="${i}" data-j="${j}" data-a="acc">${opt(accs.map(x=>[x.id,accName(x)+(x.limited?' (limitada)':'')]),a.acc)}</select><div class="hint${warn?' neg':''}">livre ${rs(A?.saldo||0)}${warn?' · saldo insuficiente':''}</div>`:'<span class="hint">sem conta nesta casa</span>'}</td>
-    <td><input class="w" data-i="${i}" data-j="${j}" data-a="units" inputmode="decimal" value="${esc(a.units)}"></td>
-    <td><input class="w" data-i="${i}" data-j="${j}" data-a="stake" inputmode="decimal" value="${esc(a.stake)}" placeholder="${a.sug}"></td>
-    ${d.kind==='system'?'':`<td><input class="w" data-i="${i}" data-j="${j}" data-a="odds" inputmode="decimal" value="${esc(a.odds)}"></td><td><input class="w" data-i="${i}" data-j="${j}" data-a="line" value="${esc(a.line)}"></td>`}</tr>`}).join('');
-  const on=d.allocs.filter(a=>a.on),tot=on.reduce((s,a)=>s+num(a.stake),0),miss=on.filter(a=>String(a.stake).trim()==='').length;
-  return`<details class="dist" data-i="${i}" ${d.open||miss?'open':''}><summary>Distribuição: ${on.length} cliente${on.length===1?'':'s'} · ${rs(tot)}${miss?` · <span class="neg">falta o valor de ${miss}</span>`:''}</summary>
-   <div class="row" style="margin:6px 0 10px"><span class="hint" style="flex:1">Digite em R$ quanto foi apostado de verdade em cada conta. Em cinza, o valor planejado.</span>${miss?`<button type="button" class="btn sm" data-fill="${i}">Usar valores planejados</button>`:''}</div>
-   <div class="scroll"><table class="alloc"><thead><tr><th></th><th>Cliente</th><th>Conta</th><th>Unid.</th><th>R$</th>${d.kind==='system'?'':'<th>Odd</th><th>Linha</th>'}</tr></thead><tbody>${rows||'<tr><td colspan="7" class="empty">Nenhum cliente cadastrado</td></tr>'}</tbody></table></div>
-   <p class="hint">Unidade: ${d.kind==='system'?`${String(S.unitSys).replace('.',',')}% da banca por aposta do sistema`:`${String(S.unitSimple).replace('.',',')}% da banca`}. Odd e linha podem ser diferentes por conta; desmarque quem fica de fora.</p></details>`}
-function rDrafts(){const el=$('#drafts');if(!el)return;
-  el.innerHTML=drafts.map((d,i)=>`<div class="draft" data-i="${i}"><div class="row" style="justify-content:space-between"><div class="sel">${d.kind==='system'?'Sistema':esc(d.raw||label(d))}</div><button class="btn ghost sm" data-rm="${i}">Remover</button></div>
-    <div class="grid">${(d.kind==='system'?SF:DF).map(f=>bfield(f,d[f[0]],`data-i="${i}"`)).join('')}</div>${allocTable(d,i)}</div>`).join('')+
-   (drafts.length?`<div class="row" style="margin-top:12px"><button class="btn pri" id="savd">Lançar ${drafts.length>1?drafts.length+' apostas':drafts[0].kind==='system'?'sistema':'aposta'}</button><button class="btn ghost" id="cand">Descartar</button></div>`:'');
-  if(!drafts.length)return;
-  $('#savd').onclick=saveDrafts;$('#cand').onclick=()=>{drafts=[];rDrafts()};
-  el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{drafts.splice(+b.dataset.rm,1);rDrafts()});
-  el.querySelectorAll('details.dist').forEach(x=>x.ontoggle=()=>{const d=drafts[+x.dataset.i];if(d)d.open=x.open})}
-function onDraftInput(e){const t=e.target,i=+t.dataset.i;const d=drafts[i];if(!d)return;
-  if(t.dataset.f){const k=t.dataset.f;d[k]=['odds','units','sysK','sysN'].includes(k)?(t.value.trim()===''?'':num(t.value)):t.value;
-    if(['book','units','odds','line','sysN'].includes(k)&&e.type==='change'){d.allocs=buildAllocs(d,d.allocs);const det=t.closest('.draft').querySelector('details.dist');det.outerHTML=allocTable(d,i);t.closest('.draft').querySelector('details.dist').ontoggle=function(){if(drafts.includes(d))d.open=this.open}}
+/* ================= FORMULÁRIO ================= */
+const lastLeg=()=>{try{return JSON.parse(localStorage.getItem('mesa_lastleg')||'null')}catch{return null}};
+function newLeg(prev){const p=prev||{};return{date:p.date||defDate(),time:p.time||'',sport:p.sport||lastLeg()?.sport||'CS2',sportX:'',ta:p.ta||'',tb:p.tb||'',market:'',marketX:'',sub:'',subX:'',player:'',opp:'',line:'',odds:'',maps:''}}
+function newForm(){return{kind:'simple',sysK:'',book:S.book&&houses().some(h=>sameHouse(h.name,S.book))?S.book:'1win',legs:[newLeg()],al:{}}}
+const legSport=l=>l.sport==='__x'?l.sportX.trim():l.sport;
+const legMarket=l=>l.market==='__x'?l.marketX.trim():l.market;
+const legSub=l=>l.sub==='__x'?l.subX.trim():l.sub;
+const needsLine=s=>!/^ml\b|dupla|classific|pênaltis|penaltis|ambas/i.test(s||'');
+const fullLeg=l=>({date:l.date,time:l.time,sport:legSport(l),ta:l.ta.trim(),tb:l.tb.trim(),market:legMarket(l),sub:legSub(l),player:l.player.trim(),opp:l.opp.trim(),line:l.line.trim()===''?'':num(l.line),odds:num(l.odds),maps:ESP.includes(legSport(l))?l.maps:''});
+function playersKnown(){const s=new Set();for(const b of D.bets)for(const l of legsOf(b))for(const n of[l.player,l.opp])if(n&&n.length>1)s.add(n);return[...s].sort((a,b)=>a.localeCompare(b))}
+function formAccounts(){return D.accounts.filter(a=>a.status!=='encerrada'&&sameHouse(a.house,F.book)).sort((a,b)=>accName(a).localeCompare(accName(b)))}
+function syncAl(){const n=F.legs.length;for(const a of formAccounts()){const x=F.al[a.id]=F.al[a.id]||{on:!a.limited,stake:'',m:false};
+    if(!x.m){const d=defaultStake(F.kind,accUnit({...a,cur:accCur(a)},D),n);x.stake=d===''?'':d}}}
+const selO=(arr,v,extra)=>arr.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('')+(extra?`<option value="__x"${v==='__x'?' selected':''}>Outro…</option>`:'');
+function legHTML(l,i){const sp=legSport(l),mk=legMarket(l),sb=legSub(l),t=subType(sp,mk,sb),esp=ESP.includes(sp),teams=[l.ta.trim(),l.tb.trim()].filter(Boolean);
+  const tsel=(k,lab)=>fld(lab,teams.length===2?`<select data-l="${i}" data-k="${k}">${opt([['','—'],...teams.map(x=>[x,x])],l[k])}</select>`:'<input disabled placeholder="preencha a partida">');
+  const ptxt=(k,lab)=>fld(lab,`<input data-l="${i}" data-k="${k}" value="${esc(l[k])}" list="dlpl" autocomplete="off">`);
+  let who='';
+  if(sb){if(t==='duel')who=ptxt('player','Jogador')+ptxt('opp','Contra');
+    else if(t==='pick')who=tsel('player','Em quem')+fld('Contra',`<input disabled value="${esc(l.opp)}">`);
+    else if(t==='team')who=tsel('player','Time');
+    else if(t==='player')who=ptxt('player','Jogador');
+    else if(t==='sum')who=ptxt('player','Jogador 1')+ptxt('opp','Jogador 2');
+    else if(t==='free')who=ptxt('player','Jogador / time (opcional)')}
+  const fl=fullLeg(l),nm=sp&&mk&&sb?legName(fl):'';
+  return`<div class="draft" data-leg="${i}"><div class="row" style="justify-content:space-between"><div class="sel">${F.kind==='simple'?'Aposta':'Seleção '+(i+1)}</div>${F.legs.length>1?`<button type="button" class="btn ghost sm" data-rmleg="${i}">Remover</button>`:''}</div>
+   <div class="grid">${fld('Data',`<input type="date" data-l="${i}" data-k="date" value="${esc(l.date)}">`)}${fld('Horário',`<input type="time" data-l="${i}" data-k="time" value="${esc(l.time)}">`)}
+    ${fld('Esporte',`<select data-l="${i}" data-k="sport">${selO(sportsList(),l.sport,1)}</select>`)}${l.sport==='__x'?fld('Novo esporte',`<input data-l="${i}" data-k="sportX" value="${esc(l.sportX)}">`):''}
+    <label class="f wide">Partida<span class="row" style="flex-wrap:nowrap"><input data-l="${i}" data-k="ta" value="${esc(l.ta)}" placeholder="${esp?'Time A':'Mandante'}" list="dlpl" autocomplete="off"><b style="color:var(--mut)">x</b><input data-l="${i}" data-k="tb" value="${esc(l.tb)}" placeholder="${esp?'Time B':'Visitante'}" list="dlpl" autocomplete="off"></span></label>
+    ${fld('Mercado',`<select data-l="${i}" data-k="market"><option value="">—</option>${selO(marketsOf(sp),l.market,1)}</select>`)}${l.market==='__x'?fld('Novo mercado',`<input data-l="${i}" data-k="marketX" value="${esc(l.marketX)}">`):''}
+    ${mk?fld('Submercado',`<select data-l="${i}" data-k="sub"><option value="">—</option>${selO(subsOf(sp,mk).map(x=>x[0]),l.sub,1)}</select>`):''}${l.sub==='__x'?fld('Novo submercado',`<input data-l="${i}" data-k="subX" value="${esc(l.subX)}">`):''}
+    ${who}${sb&&needsLine(sb)?fld('Linha',`<input data-l="${i}" data-k="line" value="${esc(l.line)}" inputmode="text" placeholder="ex.: -1,5">`):''}
+    ${fld('Odd',`<input data-l="${i}" data-k="odds" value="${esc(l.odds)}" inputmode="decimal" placeholder="ex.: 1,85">`)}
+    ${esp?fld('Mapa',`<select data-l="${i}" data-k="maps">${opt([['','—'],...[1,2,3,4,5].map(n=>['Mapa '+n,'Mapa '+n])],l.maps)}</select>`):''}</div>
+   ${nm?`<p class="hint" style="margin:8px 0 0">Nome: <b style="color:var(--ink)">${esc(nm)}</b></p>`:''}</div>`}
+function alHTML(){syncAl();const accs=formAccounts(),n=F.legs.length;
+  if(!accs.length)return`<div class="alert">Nenhuma conta aberta na ${esc(F.book)}. Os agentes cadastram as contas em "Contas".</div>`;
+  const rows=accs.map(a=>{const x=F.al[a.id],cur=accCur(a),af=AF[a.id]||{},u=accUnit({...a,cur},D),warn=x.on&&num(x.stake)>(af.saldo||0)+0.004;
+    return`<tr${x.on?'':' style="opacity:.55"'}><td><input type="checkbox" data-a="${a.id}" data-ak="on" ${x.on?'checked':''} style="width:20px;min-height:0" aria-label="Incluir"></td>
+     <td><b>${esc(accName(a))}</b>${a.limited?' <span class="tag t-warn">limitada</span>':''}<div class="hint">${esc(accWho(a))}</div></td>
+     <td><span class="hint">unidade ${mc(u,cur)}</span><div class="hint${warn?' neg':''}">livre ${mc(af.saldo||0,cur)}${warn?' · saldo insuficiente':''}</div></td>
+     <td><input class="w" data-a="${a.id}" data-ak="stake" inputmode="decimal" value="${esc(x.stake)}" placeholder="${SYM[cur]}"></td></tr>`}).join('');
+  const on=accs.filter(a=>F.al[a.id].on),miss=on.filter(a=>String(F.al[a.id].stake).trim()==='').length;
+  const tot={};for(const a of on){const c=accCur(a);tot[c]=(tot[c]||0)+num(F.al[a.id].stake)}
+  return`<h3 style="margin-top:14px">Contas que fizeram a aposta</h3><p class="hint">${F.kind==='multiple'?'Múltipla: digite o valor de cada conta.':F.kind==='system'?`Sistema: padrão = 2/3 da unidade × ${n} apostas.`:'Padrão = unidade da conta (soma das unidades dos clientes dela).'} Desmarque quem ficou de fora e ajuste o valor real.</p>
+   <div class="scroll"><table class="alloc"><thead><tr><th></th><th>Conta</th><th>Unidade</th><th>Valor</th></tr></thead><tbody>${rows}</tbody></table></div>
+   <p class="hint">${on.length} conta${on.length===1?'':'s'} · ${Object.entries(tot).map(([c,v])=>mc(v,c)).join(' + ')||'—'}${miss?` · <span class="neg">falta o valor de ${miss}</span>`:''}</p>`}
+function rForm(){const el=$('#form');if(!el)return;if(!F){el.innerHTML='';return}
+  const n=F.legs.length,mo=F.kind!=='simple'?F.legs.reduce((p,l)=>p*(num(l.odds)||1),1):0;
+  el.innerHTML=`<section class="card"><div class="row" style="justify-content:space-between"><h2>Registrar aposta</h2><button class="btn ghost sm" id="fcancel">Fechar</button></div>
+   <div class="row" style="margin:12px 0" role="radiogroup" aria-label="Tipo">${[['simple','Simples'],['multiple','Múltipla'],['system','Sistema']].map(([k,t])=>`<button type="button" class="btn ${F.kind===k?'pri':''}" data-kind="${k}" aria-pressed="${F.kind===k}">${t}</button>`).join('')}</div>
+   <div class="grid">${fld('Casa',`<select id="fbook">${opt(houses().map(h=>[h.name,h.name+' ('+SYM[h.cur]+')']),F.book)}</select>`)}
+    ${F.kind==='system'?fld(`Acertos do sistema (de ${n})`,`<input id="fsk" inputmode="numeric" value="${esc(F.sysK)}" placeholder="ex.: 3">`):''}
+    ${F.kind==='multiple'&&n>1?`<div class="f" style="justify-content:end"><span class="hint">Odd total</span><b style="font-size:20px">${mo.toFixed(2).replace('.',',')}</b></div>`:''}</div>
+   <div id="legs">${F.legs.map(legHTML).join('')}</div>
+   ${F.kind!=='simple'?'<button type="button" class="btn" id="addleg" style="margin-top:10px">+ Adicionar seleção</button>':''}
+   <datalist id="dlpl">${playersKnown().map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
+   <div id="fal">${alHTML()}</div>
+   <div class="row" style="margin-top:14px"><button class="btn pri" id="fsave">Registrar aposta</button><button class="btn ghost" id="fcancel2">Cancelar</button></div></section>`;
+  const close=()=>{F=null;vApostas()};$('#fcancel').onclick=close;$('#fcancel2').onclick=close;
+  $$('[data-kind]').forEach(b=>b.onclick=()=>{F.kind=b.dataset.kind;if(F.kind==='simple')F.legs=F.legs.slice(0,1);else if(F.legs.length<2)F.legs.push(newLeg(F.legs[0]));for(const k in F.al)F.al[k].m=false;rForm()});
+  $('#fbook').onchange=e=>{F.book=e.target.value;rForm()};$('#fsk')?.addEventListener('input',e=>F.sysK=e.target.value);
+  $('#addleg')?.addEventListener('click',()=>{F.legs.push(newLeg(F.legs[F.legs.length-1]));for(const k in F.al)if(F.kind==='system')F.al[k].m=F.al[k].m;rForm();$$('#legs .draft').pop()?.scrollIntoView({behavior:'smooth',block:'start'})});
+  $$('[data-rmleg]').forEach(b=>b.onclick=()=>{F.legs.splice(+b.dataset.rmleg,1);rForm()});
+  $('#fsave').onclick=saveForm}
+/* edição dos campos: atualiza o estado e redesenha só o que depende do campo */
+let fBusy=false;
+function onFormInput(e){const t=e.target;if(!F||!t.isConnected||fBusy)return;if(t.tagName==='SELECT'&&e.type==='input')return;
+  if(t.dataset.l!=null){const l=F.legs[+t.dataset.l],k=t.dataset.k;l[k]=t.value;
+    if(k==='sport'){l.market='';l.sub='';l.player='';l.opp='';l.maps=''}
+    if(k==='market'){l.sub='';l.player='';l.opp=''}
+    if(k==='sub'){l.player='';l.opp=''}
+    const sp=legSport(l),tp=subType(sp,legMarket(l),legSub(l));
+    if(k==='player'&&tp==='pick'){const tm=[l.ta.trim(),l.tb.trim()];l.opp=t.value===tm[0]?tm[1]:t.value===tm[1]?tm[0]:''}
+    if((k==='ta'||k==='tb')&&(tp==='pick'||tp==='team')){l.player='';l.opp=''}
+    const structural=['sport','market','sub','player'].includes(k)||(k==='ta'||k==='tb')&&e.type==='change'||e.type==='change'&&/X$/.test(k);
+    if(structural){const pos=scrollY;const box=t.closest('.draft');fBusy=true;try{box.outerHTML=legHTML(l,+t.dataset.l)}finally{fBusy=false}scrollTo(0,pos);if(F.kind==='system'||F.kind==='multiple')upMulti()}
+    else if(e.type==='change'||k==='odds'||k==='line'){const box=t.closest('.draft'),h=box.querySelector('.hint b'),fl=fullLeg(l),sb=legSub(l);if(h&&sb)h.textContent=legName(fl);if(k==='odds')upMulti()}
     return}
-  if(t.dataset.a){const a=d.allocs[+t.dataset.j],k=t.dataset.a;
-    if(k==='on'){a.on=t.checked;a.mOn=true}else if(k==='acc')a.acc=t.value;
-    else if(k==='units'){a.units=num(t.value);a.mU=true;a.sug=stakeFor(FIN[a.cid]?.banca||0,a.units,d.kind,d.sysN,S)}
-    else if(k==='stake'){a.stake=t.value.trim()===''?'':num(t.value);a.mS=a.stake!==''}else if(k==='odds'){a.odds=num(t.value);a.mO=true}else if(k==='line'){a.line=t.value;a.mL=true}
-    if(e.type==='change'){const det=t.closest('details.dist');const y=scrollY;det.outerHTML=allocTable(d,i);const nd=document.querySelector(`.draft[data-i="${i}"] details.dist`);nd.ontoggle=function(){if(drafts.includes(d))d.open=this.open};scrollTo(0,y)}}}
-document.addEventListener('input',e=>{if(e.target.closest('#drafts'))onDraftInput(e)});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-fill]');if(!b)return;e.preventDefault();const d=drafts[+b.dataset.fill];if(!d)return;for(const a of d.allocs)if(a.on&&String(a.stake).trim()===''){a.stake=a.sug;a.mS=true}rDrafts()});
-document.addEventListener('change',e=>{if(e.target.closest('#drafts'))onDraftInput(e)});
-async function saveDrafts(){const ops=[],msgs=[],now=Date.now();
-  for(const [i,d] of drafts.entries()){const on=d.allocs.filter(a=>a.on&&a.acc&&num(a.stake)>0);
-    if(d.kind!=='system'&&!(num(d.odds)>1)){toast(`Aposta ${i+1}: falta a odd`);return}
-    if(d.kind==='system'&&!(num(d.sysN)>0)){toast('Sistema: informe quantas apostas tem');return}
-    const miss=d.allocs.filter(a=>a.on&&a.acc&&String(a.stake).trim()==='');
-    if(miss.length){d.open=true;rDrafts();toast(`Aposta ${i+1}: falta o valor apostado de ${miss.map(a=>uname(a.cid)).join(', ')}`);return}
-    if(!on.length){const any=D.users.some(u=>u.role==='client'&&u.active!==false&&openAccs(u.id,d.book).length);toast(any?`“${d.raw||label(d)}”: nenhum cliente marcado`:`“${d.raw||label(d)}”: nenhum cliente tem conta aberta na ${d.book}. Troque a casa ou remova esta aposta`);return}
-    if(d.kind!=='system'&&on.some(a=>!(num(a.odds)>1))){toast(`Aposta ${i+1}: algum cliente está sem odd`);return}}
-  const created=[];
-  for(const d of drafts){const id=nid('b');const b=norm(d);
-    const bet={raw:b.raw||'',date:b.date,time:b.time,sport:b.sport,book:b.book,event:b.event,player:b.player,opp:b.opp,market:b.market,sub:b.sub,line:b.line,maps:b.maps,odds:d.kind==='system'?'':num(d.odds),units:num(d.units)||1,note:b.note,
-      kind:d.kind,sysK:d.kind==='system'?num(d.sysK)||'':'',sysN:d.kind==='system'?num(d.sysN):'',result:'pending',status:'on',by:ME.id,createdAt:now,at:TS(),log:[]};
-    ops.push({op:'set',c:'bets',id,v:bet});
-    const al=[];for(const a of d.allocs.filter(a=>a.on&&a.acc&&num(a.stake)>0)){const c=U(a.cid),ac=ACC(a.acc);
-      const v={betId:id,clientId:a.cid,agentIds:c.agentIds||[],accountId:a.acc,house:ac?.house||d.book,kind:d.kind,units:num(a.units),stake:num(a.stake),odds:d.kind==='system'?'':num(a.odds),line:a.line??'',result:'pending',status:'on',createdAt:now};
-      ops.push({op:'set',c:'allocs',id:id+'_'+a.cid,v});al.push(v)}
-    created.push({bet:{id,...bet},al})}
-  if(!await save(ops,drafts.length>1?`${drafts.length} apostas lançadas`:'Aposta lançada'))return;
-  drafts=[];if($('#q'))$('#q').value='';rDrafts();
-  for(const c of created)notify(msgNew(c.bet,c.al))}
-function msgNew(b,al){const out=[],t=betTitle(b),when=`${dBR(b.date)}${b.time?' '+b.time:''}`;
-  for(const a of al){const c=U(a.clientId);if(wants(c,'novas'))out.push({chat:c.tg.chat,text:`🎯 Nova aposta\n${t}\n${b.event?b.event+'\n':''}${b.kind==='system'?'':'Odd '+odd(a.odds)+' · '}${rs(a.stake)} na ${a.house}\nJogo: ${when}`})}
+  if(t.dataset.a){const x=F.al[t.dataset.a];if(t.dataset.ak==='on')x.on=t.checked;else{x.stake=t.value;x.m=true}
+    if(e.type==='change'){const pos=scrollY;fBusy=true;try{$('#fal').innerHTML=alHTML()}finally{fBusy=false}scrollTo(0,pos)}}}
+function upMulti(){if(F.kind!=='multiple')return;const b=$('#form .f b');if(b)b.textContent=F.legs.reduce((p,l)=>p*(num(l.odds)||1),1).toFixed(2).replace('.',',')}
+document.addEventListener('input',e=>{if(e.target.closest('#form'))onFormInput(e)});
+document.addEventListener('change',e=>{if(e.target.closest('#form')&&!e.target.matches('#fbook'))onFormInput(e)});
+function legErrors(l,i){const fl=fullLeg(l),t=subType(fl.sport,fl.market,fl.sub),p=F.kind==='simple'?'':`Seleção ${i+1}: `;
+  if(!fl.sport)return p+'escolha o esporte';if(!fl.ta||!fl.tb)return p+'preencha a partida (os dois lados)';if(!fl.market)return p+'escolha o mercado';if(!fl.sub)return p+'escolha o submercado';
+  if(['duel','sum'].includes(t)&&(!fl.player||!fl.opp))return p+'preencha os dois jogadores';if(['pick','team','player'].includes(t)&&!fl.player)return p+'escolha em quem é a aposta';
+  if(needsLine(fl.sub)&&fl.line==='')return p+'preencha a linha';if(!(fl.odds>1))return p+'preencha a odd';return''}
+async function saveForm(){const n=F.legs.length;
+  for(const [i,l] of F.legs.entries()){const er=legErrors(l,i);if(er){toast(er);return}}
+  if(F.kind==='multiple'&&n<2){toast('Múltipla precisa de pelo menos 2 seleções');return}
+  const k=parseInt(F.sysK,10);if(F.kind==='system'&&(n<3||!(k>=1&&k<n))){toast(n<3?'Sistema precisa de pelo menos 3 seleções':`Acertos do sistema: um número de 1 a ${n-1}`);return}
+  syncAl();const accs=formAccounts().filter(a=>F.al[a.id].on);
+  if(!accs.length){toast(formAccounts().length?'Marque pelo menos uma conta':`Nenhuma conta aberta na ${F.book}`);return}
+  const miss=accs.filter(a=>!(num(F.al[a.id].stake)>0));if(miss.length){toast('Falta o valor de: '+miss.map(accName).join(', '));return}
+  const now=Date.now(),id=nid('b'),legs=F.legs.map(l=>{const fl=fullLeg(l);return{...fl,name:legName(fl),result:'pending'}});
+  const ls=[...legs].sort((a,b)=>legT(a).localeCompare(legT(b)));
+  const bet={kind:F.kind,sysK:F.kind==='system'?k:'',book:F.book,cur:curOf(F.book),legs,date:ls[0].date,time:ls[0].time,sport:legs[0].sport,odds:F.kind==='simple'?legs[0].odds:R2(legs.reduce((p,l)=>p*l.odds,1)),
+    result:'pending',status:'on',by:ME.id,createdAt:now,at:TS(),log:[]};
+  const ops=[{op:'set',c:'bets',id,v:bet}],al=[];
+  for(const a of accs){const v={betId:id,accountId:a.id,clientIds:accClients(a),agentIds:a.agentIds||[],house:a.house,cur:accCur(a),kind:F.kind,stake:num(F.al[a.id].stake),odds:F.kind==='simple'?legs[0].odds:bet.odds,result:'pending',status:'on',createdAt:now};
+    ops.push({op:'set',c:'allocs',id:id+'_'+a.id,v});al.push(v)}
+  /* esporte/mercado/submercado novos entram nas opções */
+  const cu=JSON.parse(JSON.stringify(CU()));let ch=false;
+  for(const l of legs){if(!sportsList().includes(l.sport)){(cu.sports=cu.sports||[]).push(l.sport);ch=true}
+    cu.markets=cu.markets||{};if(!marketsOf(l.sport).includes(l.market)){(cu.markets[l.sport]=cu.markets[l.sport]||[]).push(l.market);ch=true}
+    cu.subs=cu.subs||{};if(!subsOf(l.sport,l.market).some(x=>x[0]===l.sub)){const kk=l.sport+'|'+l.market;(cu.subs[kk]=cu.subs[kk]||[]).push([l.sub,subType(l.sport,l.market,l.sub)]);ch=true}}
+  if(ch)ops.push({op:'set',c:'meta',id:'settings',v:{custom:cu},merge:true});
+  try{localStorage.setItem('mesa_lastleg',JSON.stringify({sport:legs[legs.length-1].sport}))}catch{}
+  if(!await save(ops,F.kind==='simple'?'Aposta registrada':F.kind==='multiple'?'Múltipla registrada':'Sistema registrado'))return;
+  F=null;vApostas();notify(msgNew({id,...bet},al))}
+function legsTxt(b){return legsSorted(b).map(l=>`${b.kind==='simple'?'':'• '}${legLabel(l)} @${odd(l.odds)}${l.ta?` (${l.ta} x ${l.tb}${l.time?' '+l.time:''})`:''}`).join('\n')}
+function msgNew(b,al){const out=[],head=b.kind==='simple'?'🎯 Nova aposta':b.kind==='multiple'?`🎯 Nova múltipla · odd ${odd(b.odds)}`:`🎯 Novo sistema ${b.sysK}/${legsOf(b).length}`;
+  for(const a of al)for(const cid of a.clientIds||[]){const c=U(cid);if(wants(c,'novas'))out.push({chat:c.tg.chat,text:`${head}\n${legsTxt(b)}\nConta ${a.house}${(a.clientIds||[]).length>1?' (compartilhada)':''}: ${mc(a.stake,a.cur)}`})}
   const byAg={};for(const a of al)for(const g of a.agentIds||[])(byAg[g]=byAg[g]||[]).push(a);
-  for(const g in byAg){const ag=U(g);if(wants(ag,'novas'))out.push({chat:ag.tg.chat,text:`🎯 Nova aposta\n${t}${b.kind==='system'?'':' @'+odd(b.odds)}\nJogo: ${when}\n`+byAg[g].map(a=>`• ${uname(a.clientId)}: ${rs(a.stake)} (${a.house})`).join('\n')})}
+  for(const g in byAg){const ag=U(g);if(wants(ag,'novas'))out.push({chat:ag.tg.chat,text:`${head}\n${legsTxt(b)}\n`+byAg[g].map(a=>`• ${accName(ACC(a.accountId))} (${(a.clientIds||[]).map(uname).join(', ')}): ${mc(a.stake,a.cur)}`).join('\n')})}
   return out}
-function msgSettle(b,al){const out=[],t=betTitle(b),ic=b.result==='win'||b.result==='hw'?'✅':b.result==='loss'||b.result==='hl'?'❌':b.result==='done'?'🏁':'↩️';
-  for(const a of al){const c=U(a.clientId);if(wants(c,'encerradas')){const p=allocPL(a);out.push({chat:c.tg.chat,text:`${ic} ${RES[a.result]||RES[b.result]}\n${t}\nResultado: ${brl(p)} (${a.house})`})}}
+function msgSettle(b,al){const out=[],r=b.result,ic=r==='win'||r==='hw'?'✅':r==='loss'||r==='hl'?'❌':r==='done'?'🏁':'↩️',t=betTitle(b);
+  for(const a of al){const p=allocPL(a);for(const cid of a.clientIds||[]){const c=U(cid);if(wants(c,'encerradas'))out.push({chat:c.tg.chat,text:`${ic} ${t}\nResultado na conta ${a.house}: ${mcs(p,a.cur)}`})}}
   const byAg={};for(const a of al)for(const g of a.agentIds||[])(byAg[g]=byAg[g]||[]).push(a);
-  for(const g in byAg){const ag=U(g);if(wants(ag,'encerradas')){const tot=byAg[g].reduce((s,a)=>s+allocPL(a),0);out.push({chat:ag.tg.chat,text:`${ic} ${RES[b.result]}\n${t}\nSeus clientes: ${brl(tot)}\n`+byAg[g].map(a=>`• ${uname(a.clientId)}: ${brl(allocPL(a))}`).join('\n')})}}
+  for(const g in byAg){const ag=U(g);if(wants(ag,'encerradas'))out.push({chat:ag.tg.chat,text:`${ic} ${t}\n`+byAg[g].map(a=>`• ${accName(ACC(a.accountId))}: ${mcs(allocPL(a),a.cur)}`).join('\n')})}
   return out}
 
-/* ---- pendentes ---- */
+/* ================= PENDENTES ================= */
+const RB=[['win','✓','Green'],['hw','½✓','Meio green'],['void','↺','Devolvida'],['hl','½✗','Meio red'],['loss','✗','Red']];
+const rbtns=(id,li)=>RB.map(([r,s,t])=>`<button class="rb ${r}" data-r="${r}" data-id="${id}" data-li="${li}" title="${t}" aria-label="${t}">${s}</button>`).join('');
 function rPend(){const el=$('#plist');if(!el)return;
   const L=visBets().filter(b=>b.result==='pending'&&b.status!=='canceled').sort(byAsc);
   let tot=0;for(const b of L)tot+=sumAl(liveAllocs(b.id).filter(a=>a.result==='pending')).st;
-  $('#psum').textContent=L.length?`${L.length} em aberto · ${rs(tot)} em jogo`:'';
+  $('#psum').textContent=L.length?`${L.length} em aberto · ${rs(tot)} em jogo${isC()?'':' (em R$)'}`:'';
   if(!L.length){el.innerHTML='<div class="empty">Nenhuma aposta pendente.</div>';return}
-  let h='',last='';const late=b=>b.date<today()||(b.date===today()&&b.time&&b.time<nowHM());
-  for(const b of L){if(b.date!==last){last=b.date;const n=L.filter(x=>x.date===b.date);h+=`<div class="day"><span>${dayLabel(b.date)}</span><span>${n.length}</span></div>`}
-    const s=sumAl(liveAllocs(b.id)),mine=isC()?liveAllocs(b.id)[0]:null;
-    const meta=isC()&&mine?`${b.kind==='system'?'Sistema':'Odd '+odd(mine.odds)} · ${rs(mine.stake)} em jogo · ${esc(mine.house)}`:
-      `${esc(b.book)}${b.kind==='system'?'':' · odd '+odd(b.odds)} · ${s.n} cliente${s.n===1?'':'s'}${isG()?' seus':''} · ${rs(s.st)}`;
-    h+=`<div class="pc click" data-bet="${b.id}"><div class="pt">${esc(b.time||'--:--')}</div><div class="pm"><b>${esc(betTitle(b))}</b><span>${meta}</span><span>${b.event?esc(b.event)+' · ':''}lançada ${dtBR(b.at||b.createdAt)}${late(b)?' · <b class="late" style="display:inline;color:var(--pri)">em andamento</b>':''}</span></div>
-     ${isA()?`<div class="rbs">${b.kind==='system'?`<button class="btn sm pri" data-close="sys" data-id="${b.id}">Encerrar</button>`:[['win','✓','Green'],['hw','½✓','Meio green'],['void','↺','Devolvida'],['hl','½✗','Meio red'],['loss','✗','Red']].map(([r,s,t])=>`<button class="rb ${r}" data-r="${r}" data-id="${b.id}" title="${t}" aria-label="${t}">${s}</button>`).join('')}</div>`:''}</div>`}
+  let h='',last='';const late=l=>l.date<today()||(l.date===today()&&l.time&&l.time<nowHM());
+  for(const b of L){const d=betKey(b).slice(0,10);if(d!==last){last=d;h+=`<div class="day"><span>${dayLabel(d)}</span><span>${L.filter(x=>betKey(x).slice(0,10)===d).length}</span></div>`}
+    const al=liveAllocs(b.id),s=sumAl(al),legs=legsSorted(b),idx=l=>legsOf(b).indexOf(l);
+    const meta=isC()?`${esc(b.book)} · sua parte ${rs(s.st)}`:`${esc(b.book)} · ${al.length} conta${al.length===1?'':'s'}${isG()?' dos seus clientes':''} · ${curTotals(al)}`;
+    if(b.kind==='simple'||!b.kind){const l=legs[0];
+      h+=`<div class="pc click" data-bet="${b.id}"><div class="pt">${esc(l.time||'--:--')}</div><div class="pm"><b>${esc(legLabel(l))}</b><span>${meta} · odd ${odd(l.odds)}</span><span>${esc(betEvent(b))}${late(l)?' · <b style="display:inline;color:var(--pri)">em andamento</b>':''}</span></div>
+       ${isA()?`<div class="rbs">${rbtns(b.id,0)}</div>`:''}</div>`;continue}
+    h+=`<div class="pc multi click" data-bet="${b.id}"><div class="pt">${b.kind==='system'?'SIS':'MÚLT'}</div><div class="pm"><b>${esc(betTitle(b))}${b.kind==='multiple'?' · odd '+odd(b.odds):''}</b><span>${meta}</span></div>
+     <div class="legs">${legs.map(l=>`<div class="leg"><span class="lt">${esc(l.time||'--:--')}${l.date!==d?' '+dBR(l.date):''}</span><span class="ln"><b>${esc(legLabel(l))}</b> <span class="hint">@${odd(l.odds)} · ${esc(l.ta)} x ${esc(l.tb)}</span></span>
+       ${l.result&&l.result!=='pending'?`<button class="tag t-${l.result}" data-unset="${b.id}" data-li="${idx(l)}" ${isA()?'title="Desfazer resultado"':'disabled'} style="border:0;cursor:${isA()?'pointer':'default'}">${RES[l.result]}</button>`:isA()?`<span class="rbs">${rbtns(b.id,idx(l))}</span>`:'<span class="tag t-pending">Pendente</span>'}</div>`).join('')}</div></div>`}
   el.innerHTML=h}
-document.addEventListener('click',e=>{const r=e.target.closest('[data-r]');if(r&&isA()){e.stopPropagation();settle(r.dataset.id,r.dataset.r);return}
-  const c=e.target.closest('[data-close="sys"]');if(c){e.stopPropagation();sysClose(c.dataset.id);return}
+document.addEventListener('click',e=>{const r=e.target.closest('[data-r]');if(r&&isA()){e.stopPropagation();setLeg(r.dataset.id,+r.dataset.li,r.dataset.r);return}
+  const u=e.target.closest('[data-unset]');if(u&&isA()){e.stopPropagation();setLeg(u.dataset.unset,+u.dataset.li,'pending');return}
   const p=e.target.closest('[data-bet]');if(p&&!e.target.closest('button,input,select,a'))betModal(p.dataset.bet)});
 const logE=txt=>({t:Date.now(),by:ME.id,txt});
-async function settle(id,r){const b=D.bets.find(x=>x.id===id);if(!b)return;const now=Date.now();
-  const al=liveAllocs(id),ops=[{op:'update',c:'bets',id,v:{result:r,settledAt:now,log:[...(b.log||[]),logE('Resultado: '+RES[r])]}}];
-  const prev=al.map(a=>({id:a.id,result:a.result,settledAt:a.settledAt||null}));
-  for(const a of al)if(!a.ovr)ops.push({op:'update',c:'allocs',id:a.id,v:{result:r,settledAt:now}});
-  const undo=()=>save([{op:'update',c:'bets',id,v:{result:b.result,settledAt:b.settledAt||null,log:b.log||[]}},...prev.map(p=>({op:'update',c:'allocs',id:p.id,v:{result:p.result,settledAt:p.settledAt}}))],'Desfeito');
-  if(await save(ops,`${RES[r]} · ${betTitle(b)}`,undo)){const nb={...b,result:r};notify(msgSettle(nb,liveAllocs(id).map(a=>a.ovr?a:{...a,result:r,settledAt:now})))}}
-function sysClose(id){const b=D.bets.find(x=>x.id===id);const al=liveAllocs(id);
-  openModal(`<div class="mh"><div><h2>Encerrar sistema</h2><p class="sub">${esc(betTitle(b))}</p></div><button class="btn ghost" data-close>Fechar</button></div>
-   <div class="row">${fld('Retorno por R$ 1 apostado (preenche todos)','<input id="mult" inputmode="decimal" placeholder="ex.: 1,85 ou 0">')}<button class="btn sm" id="apm" style="align-self:end">Aplicar</button></div>
-   <div class="scroll"><table class="rows"><thead><tr><th data-r="t">Cliente</th><th>Casa</th><th class="n">Apostado</th><th data-r="a">Retornou (R$)</th></tr></thead><tbody>${al.map(a=>`<tr><td>${esc(uname(a.clientId))}</td><td>${esc(a.house)}</td><td class="n">${rs(a.stake)}</td><td><input class="w" data-ret="${a.id}" data-st="${a.stake}" inputmode="decimal" value="${a.ret??''}"></td></tr>`).join('')}</tbody></table></div>
-   <div class="row" style="margin-top:12px"><button class="btn pri" id="sysok">Encerrar sistema</button></div>`);
-  $('#apm').onclick=()=>{const m=num($('#mult').value);$$('[data-ret]').forEach(x=>x.value=String(Math.round(num(x.dataset.st)*m*100)/100).replace('.',','))};
-  $('#sysok').onclick=async()=>{const ins=$$('[data-ret]');if(ins.some(x=>x.value.trim()==='')){toast('Preencha o retorno de todos (0 se não voltou nada)');return}
-    const now=Date.now(),ops=[{op:'update',c:'bets',id,v:{result:'done',settledAt:now,log:[...(b.log||[]),logE('Sistema encerrado')]}}];const upd=[];
-    for(const x of ins){const a=al.find(y=>y.id===x.dataset.ret);const v={ret:num(x.value),result:'done',settledAt:now};ops.push({op:'update',c:'allocs',id:a.id,v});upd.push({...a,...v})}
-    if(await save(ops,'Sistema encerrado')){closeModal();notify(msgSettle({...b,result:'done'},upd))}}}
+/* resolve a aposta a partir das seleções; devolve {result, fac} (fac = retorno por 1, só múltipla/sistema) */
+function resolveBet(b,legs){if(b.kind==='simple'||!b.kind)return{result:legs[0].result||'pending'};
+  if(b.kind==='multiple'){if(legs.some(l=>l.result==='loss'))return{result:'done',fac:0};const f=multiFactor(legs);return f==null?{result:'pending'}:{result:'done',fac:f}}
+  const f=systemFactor(legs,b.sysK);return f==null?{result:'pending'}:{result:'done',fac:f}}
+function allocUpdates(b,res,now){const out=[];for(const a of liveAllocs(b.id)){if(a.ovr)continue;
+    if(res.result==='pending')out.push({id:a.id,v:{result:'pending',settledAt:null,ret:null}});
+    else if(b.kind==='simple'||!b.kind)out.push({id:a.id,v:{result:res.result,settledAt:now}});
+    else out.push({id:a.id,v:{result:'done',ret:R2(num(a.stake)*res.fac),settledAt:now}})}return out}
+async function setLeg(id,li,r){const b=D.bets.find(x=>x.id===id);if(!b)return;const now=Date.now();
+  const legs=legsOf(b).map((l,i)=>i===li?{...l,result:r}:{...l});const res=resolveBet(b,legs);
+  const prevLegs=legsOf(b),prevAl=liveAllocs(id).map(a=>({id:a.id,v:{result:a.result,settledAt:a.settledAt||null,ret:a.ret??null}}));
+  const ups=allocUpdates(b,res,now);const was=b.result;
+  const ops=[{op:'update',c:'bets',id,v:{legs,result:res.result,settledAt:res.result==='pending'?null:now,log:[...(b.log||[]),logE(`${b.kind==='simple'||!b.kind?'Resultado':'Seleção '+(li+1)}: ${RES[r]}`)]}},...ups.map(u=>({op:'update',c:'allocs',id:u.id,v:u.v}))];
+  const undo=()=>save([{op:'update',c:'bets',id,v:{legs:prevLegs,result:was,settledAt:b.settledAt||null,log:b.log||[]}},...prevAl.map(p=>({op:'update',c:'allocs',id:p.id,v:p.v}))],'Desfeito');
+  const msg=res.result!=='pending'&&b.kind&&b.kind!=='simple'?`${betTitle(b)} encerrada`:`${RES[r]} · ${legLabel(legs[li])}`;
+  if(await save(ops,msg,undo)&&res.result!=='pending'&&was==='pending'){const nb={...b,legs,result:res.result};notify(msgSettle(nb,liveAllocs(id).map(a=>{const u=ups.find(x=>x.id===a.id);return u?{...a,...u.v}:a})))}}
 
-/* ---- detalhe da aposta ---- */
-function betModal(id){const b=D.bets.find(x=>x.id===id);if(!b)return;const al=allocsOf(id);const ed=isA();
-  const head=`<div class="mh"><div><h2>${esc(betTitle(b))}</h2><p class="sub">${tagRes(b.status==='canceled'?'canceled':b.result)} ${esc(b.sport)} · ${esc(b.book)}${b.kind==='system'?'':' · odd base '+odd(b.odds)} · jogo ${dBR(b.date)} ${esc(b.time)}</p>
-   <p class="hint">Lançada por ${esc(uname(b.by))} em ${dtBR(b.at||b.createdAt)}${b.at?' (horário do servidor)':''}${b.settledAt?' · encerrada em '+dtBR(b.settledAt):''}${b.cancelWhy?' · cancelada: '+esc(b.cancelWhy):''}</p></div><button class="btn ghost" data-close>Fechar</button></div>`;
-  let rows;
-  if(ed){const cl=D.users.filter(u=>u.role==='client').sort((a,c)=>a.name.localeCompare(c.name));
-    rows=cl.map(c=>{const a=al.find(x=>x.clientId===c.id);const accs=D.accounts.filter(x=>x.clientId===c.id&&(x.status!=='encerrada'||x.id===a?.accountId));if(!a&&!accs.length)return'';
-      return`<tr data-cid="${c.id}"><td><input type="checkbox" data-k="on" ${a&&allocOn(a)?'checked':''} style="width:20px;min-height:0" aria-label="Incluir"></td><td><b>${esc(c.name)}</b></td>
-       <td><select data-k="acc">${opt(accs.map(x=>[x.id,accName(x)]),a?.accountId)}</select></td><td><input class="w" data-k="stake" inputmode="decimal" value="${a?a.stake:stakeFor(FIN[c.id]?.banca||0,b.units||1,b.kind,b.sysN,S)}"></td>
-       ${b.kind==='system'?`<td><input class="w" data-k="ret" inputmode="decimal" value="${a?.ret??''}" placeholder="aberto"></td>`:`<td><input class="w" data-k="odds" inputmode="decimal" value="${a?a.odds:b.odds}"></td><td><input class="w" data-k="line" value="${esc(a?a.line:b.line)}"></td>
-       <td><select data-k="res">${opt([['','= aposta'],...Object.entries(RES).filter(([k])=>!['done','canceled'].includes(k))],a?.ovr?a.result:'')}</select></td>`}<td class="n">${a&&allocDone(a)?`<span class="${cls(allocPL(a))}">${brl(allocPL(a))}</span>`:''}</td></tr>`}).join('')}
-  else rows=al.map(a=>`<tr><td>${esc(uname(a.clientId))}</td><td>${esc(a.house)}</td><td class="n">${rs(a.stake)}</td><td class="n">${b.kind==='system'?(a.ret!=null&&a.ret!==''?rs(a.ret):'—'):odd(a.odds)+(a.line!==''&&a.line!=null&&String(a.line)!==String(b.line)?' · linha '+esc(a.line):'')}</td><td>${tagRes(allocOn(a)?a.result:'canceled')}</td><td class="n ${cls(allocPL(a))}">${allocDone(a)?brl(allocPL(a)):''}</td></tr>`).join('');
-  const th=ed?`<th></th><th>Cliente</th><th>Conta</th><th>R$</th>${b.kind==='system'?'<th>Retornou</th>':'<th>Odd</th><th>Linha</th><th>Resultado</th>'}<th class="n">Lucro</th>`:`<th data-r="t">Cliente</th><th>Casa</th><th class="n">Valor</th><th class="n">${b.kind==='system'?'Retornou':'Odd'}</th><th>Status</th><th class="n" data-r="a">Lucro</th>`;
-  const form=ed?`<details><summary>Editar dados da aposta</summary><div class="grid" id="bf">${(b.kind==='system'?SF:DF).filter(f=>f[0]!=='units'||true).map(f=>bfield(f,b[f[0]],'')).join('')}</div></details>`:'';
-  openModal(head+form+`<h3 style="margin-top:12px">${ed?'Distribuição':'Valores'}</h3><div class="scroll"><table class="${ed?'alloc':'rows'}" id="bat"><thead><tr>${th}</tr></thead><tbody>${rows||'<tr><td class="empty">—</td></tr>'}</tbody></table></div>
-   ${ed?`<div class="row" style="margin-top:12px"><button class="btn pri" id="bsave">Salvar alterações</button>${b.result!=='pending'&&b.status!=='canceled'?'<button class="btn" id="breop">Reabrir (voltar a pendente)</button>':''}${b.status!=='canceled'?'<button class="btn dng" id="bcan">Cancelar aposta</button>':''}</div>`:''}
-   <h3 style="margin-top:16px">Histórico de alterações</h3>${(b.log||[]).length?b.log.map(l=>`<div class="log">${dtBR(l.t)} · ${esc(uname(l.by))}: ${esc(l.txt)}</div>`).join(''):'<p class="hint">Nenhuma alteração depois do lançamento.</p>'}`);
+/* ================= DETALHE ================= */
+function betModal(id){const b=D.bets.find(x=>x.id===id);if(!b)return;const al=allocsOf(id),ed=isA(),legs=legsOf(b);
+  const head=`<div class="mh"><div><h2>${esc(betTitle(b))}</h2><p class="sub">${tagRes(b.status==='canceled'?'canceled':b.result)} ${esc(b.book)}${b.kind&&b.kind!=='simple'?' · odd total '+odd(b.odds):''}</p>
+   <p class="hint">Registrada por ${esc(uname(b.by))} em ${dtBR(b.at||b.createdAt)}${b.at?' (horário do servidor)':''}${b.settledAt?' · encerrada em '+dtBR(b.settledAt):''}${b.cancelWhy?' · cancelada: '+esc(b.cancelWhy):''}</p></div><button class="btn ghost" data-close>Fechar</button></div>`;
+  const legRows=legs.map((l,i)=>`<tr data-li="${i}"><td>${dBR(l.date)} ${esc(l.time)}</td><td>${ed?`<input data-lk="name" value="${esc(legLabel(l))}">`:`<b>${esc(legLabel(l))}</b>`}<div class="hint">${esc(l.sport)} · ${esc(l.ta)} x ${esc(l.tb)} · ${esc(l.sub)}</div></td>
+    <td class="n">${ed?`<input class="w" data-lk="odds" inputmode="decimal" value="${esc(l.odds)}">`:odd(l.odds)}</td><td>${ed?`<select data-lk="result">${opt(Object.entries(RES).filter(([k])=>!['done','canceled'].includes(k)),l.result||'pending')}</select>`:tagRes(l.result||'pending')}</td></tr>`).join('');
+  const multi=b.kind&&b.kind!=='simple';
+  const alRows=al.map(a=>{const ac=ACC(a.accountId),cur=a.cur||accCur(ac);return`<tr data-aid="${a.id}"><td>${ed?`<input type="checkbox" data-k="on" ${allocOn(a)?'checked':''} style="width:20px;min-height:0" aria-label="Valendo">`:''}</td><td><b>${esc(accName(ac))}</b><div class="hint">${esc((a.clientIds||[]).map(uname).join(', '))}</div></td>
+    <td>${ed?`<input class="w" data-k="stake" inputmode="decimal" value="${esc(a.stake)}">`:mc(a.stake,cur)}</td>
+    ${multi?`<td>${ed?`<input class="w" data-k="ret" inputmode="decimal" value="${a.ret??''}" placeholder="automático">`:a.ret!=null&&a.ret!==''?mc(a.ret,cur):'—'}</td>`:`<td>${ed?`<input class="w" data-k="odds" inputmode="decimal" value="${esc(a.odds)}">`:odd(a.odds)}</td>`}
+    <td class="n ${cls(allocPL(a))}">${allocDone(a)?mcs(allocPL(a),cur):allocOn(a)?'':'fora'}</td></tr>`}).join('');
+  openModal(head+`<h3>${multi?'Seleções':'Aposta'}</h3><div class="scroll"><table class="${ed?'alloc':'rows'}" id="blegs"><thead><tr><th data-r="nl">Jogo</th><th data-r="t">Nome</th><th class="n">Odd</th><th data-r="a">Resultado</th></tr></thead><tbody>${legRows}</tbody></table></div>
+   <h3 style="margin-top:14px">Contas</h3><div class="scroll"><table class="${ed?'alloc':'rows'}" id="bal"><thead><tr><th></th><th data-r="t">Conta</th><th>Valor</th><th>${multi?'Retorno':'Odd'}</th><th class="n" data-r="a">Resultado</th></tr></thead><tbody>${alRows}</tbody></table></div>
+   ${multi&&ed?'<p class="hint">O retorno é calculado pelas seleções. Preencha só se a casa pagou diferente.</p>':''}
+   ${ed?`<div class="row" style="margin-top:12px"><button class="btn pri" id="bsave">Salvar alterações</button>${b.status!=='canceled'?'<button class="btn dng" id="bcan">Cancelar aposta</button>':''}</div>`:''}
+   <h3 style="margin-top:16px">Histórico de alterações</h3>${(b.log||[]).length?b.log.map(l=>`<div class="log">${dtBR(l.t)} · ${esc(uname(l.by))}: ${esc(l.txt)}</div>`).join(''):'<p class="hint">Nenhuma alteração depois do registro.</p>'}`);
   if(!ed)return;
-  $('#bsave').onclick=async()=>{const now=Date.now(),ops=[],chg=[];const nb={};
-    $$('#bf [data-f]').forEach(x=>{const k=x.dataset.f;let v=x.value.trim();if(['odds','units','sysK','sysN'].includes(k))v=v===''?'':num(v);if(String(v)!==String(b[k]??'')){nb[k]=v;chg.push(k)}});
-    for(const tr of $$('#bat tr[data-cid]')){const cid=tr.dataset.cid,a=al.find(x=>x.clientId===cid),g=k=>tr.querySelector(`[data-k="${k}"]`);
-      const on=g('on').checked,acc=g('acc').value,stake=num(g('stake').value);
-      if(!a){if(!on||!acc)continue;const c=U(cid),ac=ACC(acc);const v={betId:id,clientId:cid,agentIds:c.agentIds||[],accountId:acc,house:ac?.house||b.book,kind:b.kind,units:b.units||1,stake,odds:b.kind==='system'?'':num(g('odds').value),line:b.kind==='system'?'':g('line').value,result:b.kind==='system'?'pending':(g('res').value||b.result),status:'on',createdAt:now};
-        if(v.result!=='pending')v.settledAt=b.settledAt||now;if(b.kind==='system'&&g('ret').value.trim()!==''){v.ret=num(g('ret').value);v.result='done';v.settledAt=now}
-        ops.push({op:'set',c:'allocs',id:id+'_'+cid,v});chg.push('+'+uname(cid));continue}
-      const v={};if(!on&&allocOn(a)){v.status='canceled';chg.push('−'+uname(cid))}else if(on&&!allocOn(a)){v.status='on';chg.push('+'+uname(cid))}
-      if(acc!==a.accountId){v.accountId=acc;v.house=ACC(acc)?.house||a.house}if(stake!==num(a.stake))v.stake=stake;
-      if(b.kind==='system'){const r=g('ret').value.trim();if(r===''&&a.ret!=null&&a.ret!==''){v.ret=null;v.result='pending'}else if(r!==''&&num(r)!==num(a.ret)){v.ret=num(r);v.result='done';v.settledAt=a.settledAt||now}}
-      else{const o=num(g('odds').value),l=g('line').value,rr=g('res').value;if(o!==num(a.odds))v.odds=o;if(String(l)!==String(a.line??''))v.line=l;
-        if(rr&&(!a.ovr||rr!==a.result)){v.ovr=true;v.result=rr;v.settledAt=rr==='pending'?null:(a.settledAt||now)}else if(!rr&&a.ovr){v.ovr=false;v.result=b.result;v.settledAt=b.result==='pending'?null:(b.settledAt||now)}}
-      if(Object.keys(v).length){ops.push({op:'update',c:'allocs',id:a.id,v});if(!chg.includes(uname(cid)))chg.push(uname(cid))}}
-    if(!ops.length&&!chg.length){closeModal();return}
-    ops.unshift({op:'update',c:'bets',id,v:{...nb,log:[...(b.log||[]),logE('Editou: '+chg.join(', '))]}});
+  $('#bsave').onclick=async()=>{const now=Date.now(),chg=[];const nl=legs.map(l=>({...l}));
+    $$('#blegs tr[data-li]').forEach(tr=>{const l=nl[+tr.dataset.li],g=k=>tr.querySelector(`[data-lk="${k}"]`);const nm=g('name').value.trim(),o=num(g('odds').value),r=g('result').value;
+      if(nm&&nm!==legLabel(l)){l.name=nm;l.manualName=true;chg.push('nome')}if(o&&o!==num(l.odds)){l.odds=o;chg.push('odd')}if(r!==(l.result||'pending')){l.result=r;chg.push('resultado')}});
+    const res=resolveBet(b,nl),bv={legs:nl,result:res.result,settledAt:res.result==='pending'?null:(b.settledAt||now)};if(multi)bv.odds=R2(nl.reduce((p,l)=>p*num(l.odds),1));
+    const ops=[];
+    for(const tr of $$('#bal tr[data-aid]')){const a=al.find(x=>x.id===tr.dataset.aid),g=k=>tr.querySelector(`[data-k="${k}"]`),v={};
+      const on=g('on').checked;if(on!==allocOn(a)){v.status=on?'on':'canceled';chg.push(on?'conta incluída':'conta retirada')}
+      const st=num(g('stake').value);if(st&&st!==num(a.stake)){v.stake=st;chg.push('valor')}
+      if(multi){const rv=g('ret').value.trim();if(rv!==''&&num(rv)!==num(a.ret)){v.ret=num(rv);v.ovr=true;v.result='done';v.settledAt=a.settledAt||now;chg.push('retorno manual')}else if(rv===''&&a.ovr){v.ovr=false;chg.push('retorno automático')}}
+      else{const o=num(g('odds').value);if(o&&o!==num(a.odds)){v.odds=o;chg.push('odd da conta')}}
+      if(Object.keys(v).length)ops.push({op:'update',c:'allocs',id:a.id,v})}
+    /* recalcula os valores automáticos com o novo estado */
+    for(const a of al){const pend=ops.find(o=>o.id===a.id)?.v||{};const na={...a,...pend};if(na.ovr||!allocOn(na))continue;
+      let v;if(res.result==='pending')v={result:'pending',settledAt:null,ret:null};else if(!multi)v={result:res.result,settledAt:a.settledAt||now};else v={result:'done',ret:R2(num(na.stake)*res.fac),settledAt:a.settledAt||now};
+      const o=ops.find(o=>o.id===a.id);if(o)Object.assign(o.v,v);else ops.push({op:'update',c:'allocs',id:a.id,v})}
+    if(!chg.length){closeModal();return}
+    ops.unshift({op:'update',c:'bets',id,v:{...bv,log:[...(b.log||[]),logE('Editou: '+[...new Set(chg)].join(', '))]}});
     if(await save(ops,'Aposta atualizada'))closeModal()};
-  $('#breop')?.addEventListener('click',async()=>{const ops=[{op:'update',c:'bets',id,v:{result:'pending',settledAt:null,log:[...(b.log||[]),logE('Reaberta')]}}];
-    for(const a of al)ops.push({op:'update',c:'allocs',id:a.id,v:{result:'pending',settledAt:null,ovr:false,...(b.kind==='system'?{ret:null}:{})}});if(await save(ops,'Aposta reaberta'))closeModal()});
-  $('#bcan')?.addEventListener('click',async()=>{const why=await ask({title:'Cancelar aposta',msg:'A aposta fica no histórico marcada como cancelada, sem valer para ninguém. Escreva o motivo (todos verão).',input:true,placeholder:'ex.: lançada em duplicidade',ok:'Cancelar aposta',danger:true});if(why===null)return;
+  $('#bcan')?.addEventListener('click',async()=>{const why=await ask({title:'Cancelar aposta',msg:'A aposta fica no histórico marcada como cancelada, sem valer para ninguém. Escreva o motivo (todos verão).',input:true,placeholder:'ex.: registrada em duplicidade',ok:'Cancelar aposta',danger:true});if(why===null)return;
     const ops=[{op:'update',c:'bets',id,v:{status:'canceled',cancelWhy:why,log:[...(b.log||[]),logE('Cancelou: '+why)]}}];for(const a of al)ops.push({op:'update',c:'allocs',id:a.id,v:{status:'canceled'}});
     if(await save(ops,'Aposta cancelada'))closeModal()})}
 
-/* ---- histórico ---- */
+/* ================= HISTÓRICO ================= */
 let HF={per:'m',q:'',sport:''};
-function perOpts(){const cur=today().slice(0,7);const ms=[...new Set(visBets().map(b=>(b.date||'').slice(0,7)).filter(x=>/^\d{4}-\d\d$/.test(x)&&x<cur))].sort().reverse();
+const betDay=b=>betKey(b).slice(0,10);
+function perOpts(){const cur=today().slice(0,7);const ms=[...new Set(visBets().map(b=>betDay(b).slice(0,7)).filter(x=>/^\d{4}-\d\d$/.test(x)&&x<cur))].sort().reverse();
   return[['m','Este mês'],...ms.map(x=>['M:'+x,mName(x)]),['7','Últimos 7 dias'],['30','Últimos 30 dias'],['y','Este ano'],['all','Todo o período']]}
 function inPer(d,p){if(p==='all')return true;if(p.startsWith('M:'))return(d||'').slice(0,7)===p.slice(2);const t=today();const from=p==='m'?t.slice(0,8)+'01':p==='y'?t.slice(0,5)+'01-01':addDays(t,-(+p)+1);return(d||'')>=from}
+function unitPL(b){let pl=0,u=0;for(const a of liveAllocs(b.id)){const ac=ACC(a.accountId);if(!ac)continue;const un=accUnit({...ac,cur:accCur(ac)},D);if(!un)continue;pl+=allocPL(a)/un;u++}return u?pl/u:0}
 function vHist(){const m=$('#main');
-  m.innerHTML=`<h1>Histórico</h1><p class="sub">${isC()?'Todas as apostas feitas com o seu dinheiro.':isG()?'Apostas dos seus clientes.':'Todas as apostas lançadas.'}</p>
-   <div class="filters" style="margin-top:14px"><input id="hq" placeholder="Buscar jogador, time, casa…" value="${esc(HF.q)}"><select id="hp">${opt(perOpts(),HF.per)}</select><select id="hs">${opt([['','Todos esportes'],...SPORTS.map(s=>[s,s])],HF.sport)}</select></div><div id="hk"></div><div id="hl"></div>`;
+  m.innerHTML=`<h1>Histórico</h1><p class="sub">${isC()?'Apostas feitas nas contas em que você participa. Valores em R$ (sua parte estimada).':isG()?'Apostas nas contas dos seus clientes. Totais em R$ pela cotação atual.':'Todas as apostas. Totais em R$ pela cotação atual.'}</p>
+   <div class="filters" style="margin-top:14px"><input id="hq" placeholder="Buscar jogador, time, casa…" value="${esc(HF.q)}"><select id="hp">${opt(perOpts(),HF.per)}</select><select id="hs">${opt([['','Todos esportes'],...sportsList().map(s=>[s,s])],HF.sport)}</select></div><div id="hk"></div><div id="hl"></div>`;
   $('#hq').oninput=e=>{HF.q=e.target.value;rHist()};$('#hp').onchange=e=>{HF.per=e.target.value;rHist()};$('#hs').onchange=e=>{HF.sport=e.target.value;rHist()};rHist()}
 function rHist(){const q=nz(HF.q);
-  const L=visBets().filter(b=>(b.result!=='pending'||b.status==='canceled')&&inPer(b.date,HF.per)&&(!HF.sport||b.sport===HF.sport)&&(!q||nz([betTitle(b),b.event,b.player,b.opp,b.book].join(' ')).includes(q))).sort(byDesc);
-  let st=0,pl=0,g=0,r=0,u=0,nS=0;for(const b of L){if(b.status==='canceled')continue;const s=sumAl(liveAllocs(b.id));st+=s.st;pl+=s.pl;if(b.result==='win'||b.result==='hw')g++;if(b.result==='loss'||b.result==='hl')r++;if(b.kind!=='system'){u+=unitPL(b);nS++}}
-  $('#hk').innerHTML=`<div class="kp"><div class="big"><span>Lucro ${isC()?'seu ':''}no período</span><b class="${cls(pl)}">${brl(pl)}</b><span>ROI ${pc(st?pl/st:NaN)} sobre ${rs(st)} apostados</span></div>
-   <div><span>Apostas</span><b>${L.length}</b><span>${g} G · ${r} R</span></div><div><span>Resultado em unidades</span><b class="${cls(u)}">${fu(u)}</b><span>apostas simples</span></div></div>`;
-  $('#hl').innerHTML=L.length?`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Jogo</th><th data-r="t">Aposta</th><th data-r="nl">Casa</th><th class="n">Odd</th><th data-r="nl">Resultado</th><th class="n">${isC()?'Valor':'Apostado'}</th><th class="n" data-r="a">Lucro</th></tr></thead><tbody>${L.map(b=>{const s=sumAl(liveAllocs(b.id));
-    return`<tr class="click" data-bet="${b.id}"><td>${dBR(b.date)} ${esc(b.time)}</td><td><b>${esc(betTitle(b))}</b>${b.event?`<div class="hint">${esc(b.event)}</div>`:''}</td><td>${esc(b.book)}</td><td class="n">${b.kind==='system'?'—':odd(isC()?liveAllocs(b.id)[0]?.odds:b.odds)}</td><td>${tagRes(b.status==='canceled'?'canceled':b.result)}</td><td class="n">${rs(s.st)}</td><td class="n ${cls(s.pl)}">${b.status==='canceled'?'—':brl(s.pl)}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nada neste período.</div>'}
+  const L=visBets().filter(b=>(b.result!=='pending'||b.status==='canceled')&&inPer(betDay(b),HF.per)&&(!HF.sport||legsOf(b).some(l=>l.sport===HF.sport))&&(!q||nz([betTitle(b),...legsOf(b).map(l=>[legLabel(l),l.ta,l.tb,l.player,l.opp].join(' ')),b.book].join(' ')).includes(q))).sort(byDesc);
+  let st=0,pl=0,g=0,r=0,u=0;for(const b of L){if(b.status==='canceled')continue;const s=sumAl(liveAllocs(b.id));st+=s.st;pl+=s.pl;if(s.pl>0.004)g++;else if(s.pl<-0.004)r++;u+=unitPL(b)}
+  $('#hk').innerHTML=`<div class="kp"><div class="big"><span>Resultado ${isC()?'seu ':''}no período</span><b class="${cls(pl)}">${brl(pl)}</b><span>ROI ${pc(st?pl/st:NaN)} sobre ${rs(st)} apostados</span></div>
+   <div><span>Apostas</span><b>${L.length}</b><span>${g} com lucro · ${r} com prejuízo</span></div><div><span>Resultado em unidades</span><b class="${cls(u)}">${fu(u)}</b><span>pela unidade de cada conta</span></div></div>`;
+  $('#hl').innerHTML=L.length?`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Jogo</th><th data-r="t">Aposta</th><th data-r="nl">Casa</th><th class="n">Odd</th><th data-r="nl">Resultado</th><th class="n">${isC()?'Sua parte':'Apostado'}</th><th class="n" data-r="a">Lucro (R$)</th></tr></thead><tbody>${L.map(b=>{const al=liveAllocs(b.id),s=sumAl(al);
+    return`<tr class="click" data-bet="${b.id}"><td>${dBR(betDay(b))} ${esc(legsSorted(b)[0]?.time||'')}</td><td><b>${esc(betTitle(b))}</b><div class="hint">${b.kind&&b.kind!=='simple'?esc(legsSorted(b).map(legLabel).join(' · ')):esc(betEvent(b))}</div></td><td>${esc(b.book)}</td><td class="n">${odd(b.kind&&b.kind!=='simple'?b.odds:legsOf(b)[0].odds)}</td><td>${tagRes(b.status==='canceled'?'canceled':b.result)}</td><td class="n">${isC()?rs(s.st):curTotals(al)}</td><td class="n ${cls(s.pl)}">${b.status==='canceled'?'—':brl(s.pl)}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nada neste período.</div>'}
 
 /* ================= CLIENTES ================= */
 const kpi=(lab,v,sub,c,big)=>`<div${big?' class="big"':''}><span>${lab}</span><b class="${c||''}">${v}</b>${sub?`<span>${sub}</span>`:''}</div>`;
 function finKPIs(f,full){const row=(l,v,c)=>`<div><span>${l}</span><b class="${c||''}">${v}</b></div>`;
-  return`<div class="kp">${kpi('Banca atual',rs(f.banca),'contas abertas + caixa','',true)}${kpi('Investido',rs(f.investido),'aportes − devoluções')}
+  return`<div class="kp">${kpi('Banca atual',rs(f.banca),'contas abertas + caixa, em R$','',true)}${kpi('Investido',rs(f.investido),'aportes − devoluções')}
   ${kpi('Resultado',brl(f.resultado),f.investido?pc(f.resultado/f.investido)+' sobre o investido':'',cls(f.resultado))}${kpi('Em jogo',rs(f.emJogo),'apostas pendentes')}${full&&f.carry>0.004?kpi('Prejuízo a recuperar',rs(f.carry),'antes de nova comissão','neg'):''}</div>
-  ${full?`<details class="more"><summary>Mais números</summary><div class="dl">${row('Saldo livre nas casas',rs(f.saldoContas))}${row('Caixa com o agente (fora das casas)',rs(f.caixa),f.caixa<-0.004?'neg':'')}${row('Lucro sacado das casas',rs(f.lucroReal))}${row('Prejuízo recuperado',rs(f.recup))}${row('Comissões descontadas',rs(f.comTot))}${row('Custos',rs(f.custos))}${row('Prejuízo a recuperar',rs(f.carry),f.carry>0.004?'neg':'')}</div></details>`:''}`}
-function vClientes(){const L=clients();const F=L.map(c=>FIN[c.id]).filter(Boolean);const t=k=>F.reduce((s,f)=>s+f[k],0);
+  ${full?`<details class="more"><summary>Mais números</summary><div class="dl">${row('Nas casas (parte estimada, em R$)',rs(f.contas))}${row('Caixa com o agente (fora das casas)',rs(f.caixa),f.caixa<-0.004?'neg':'')}${row('Lucro sacado das casas',rs(f.lucroReal))}${row('Prejuízo recuperado',rs(f.recup))}${row('Comissões descontadas',rs(f.comTot))}${row('Custos',rs(f.custos))}${row('Prejuízo a recuperar',rs(f.carry),f.carry>0.004?'neg':'')}${row('Cotação usada',`US$ 1 = ${rs(S.usdRate)}`)}</div></details>`:''}`}
+function vClientes(){const L=clients();const FF=L.map(c=>FIN[c.id]).filter(Boolean);const t=k=>FF.reduce((s,f)=>s+f[k],0);
   $('#main').innerHTML=`<div class="sec" style="margin-top:0"><h1>Clientes</h1>${isA()?'<a class="btn sm" href="#equipe">+ Cadastrar cliente</a>':''}</div>
-   <p class="sub">${isG()?'Sua carteira.':'Todos os clientes da mesa.'}</p>
+   <p class="sub">${isG()?'Sua carteira.':'Todos os clientes da mesa.'} Valores em R$ (cotação US$ 1 = ${rs(S.usdRate)}).</p>
    <div class="kp" style="margin-top:14px">${kpi('Banca total',rs(t('banca')),L.length+' cliente'+(L.length===1?'':'s'),'',true)}${kpi('Investido',rs(t('investido')))}${kpi('Resultado',brl(t('resultado')),'',cls(t('resultado')))}${kpi('Em jogo',rs(t('emJogo')))}${kpi('Prejuízo a recuperar',rs(t('carry')),'',t('carry')>0.004?'neg':'')}</div>
    <input id="cq" placeholder="Buscar cliente…" style="margin-bottom:12px"><div class="lc" id="cl"></div>`;
   const draw=()=>{const q=nz($('#cq').value);$('#cl').innerHTML=L.filter(c=>!q||nz(c.name+' '+c.username).includes(q)).map(c=>{const f=FIN[c.id];const n=Object.values(f.acc).filter(a=>a.status!=='encerrada').length;
-    return`<a class="cc" href="#cliente/${c.id}"><b>${esc(c.name)}</b>${c.active===false?' <span class="tag t-void">inativo</span>':''}<div class="hint">${(c.agentIds||[]).map(uname).join(', ')||'sem agente'}</div>
+    return`<a class="cc" href="#cliente/${c.id}"><b>${esc(c.name)}</b>${c.active===false?' <span class="tag t-void">inativo</span>':''}<div class="hint">${(c.agentIds||[]).map(uname).join(', ')||'sem agente'} · unidade ${rs(c.unitBRL||0)} / ${mc(c.unitUSD||0,'USD')}</div>
      <div class="l">Banca<em>${rs(f.banca)}</em></div><div class="l">Resultado<em class="${cls(f.resultado)}">${brl(f.resultado)}</em></div><div class="l">Em jogo<em>${rs(f.emJogo)}</em></div><div class="l">Contas abertas<em>${n}</em></div>${f.carry>0.004?`<div class="l">A recuperar<em class="neg">${rs(f.carry)}</em></div>`:''}</a>`}).join('')||'<div class="empty">Nenhum cliente.</div>'};
   $('#cq').oninput=draw;draw()}
 function vCliente(cid){const c=U(cid);if(!c||(!isA()&&!(c.agentIds||[]).includes(ME.id))){location.hash='#clientes';return}
   const f=FIN[cid];
-  $('#main').innerHTML=`<p><a href="#clientes" class="hint">← Clientes</a></p><h1>${esc(c.name)}</h1><p class="sub">${c.phone?esc(c.phone)+' · ':''}Agente${(c.agentIds||[]).length>1?'s':''}: ${(c.agentIds||[]).map(uname).join(', ')||'—'} · Telegram ${c.tg?.chat?'conectado':'não conectado'}</p>
+  $('#main').innerHTML=`<p><a href="#clientes" class="hint">← Clientes</a></p><h1>${esc(c.name)}</h1><p class="sub">${c.phone?esc(c.phone)+' · ':''}Agente${(c.agentIds||[]).length>1?'s':''}: ${(c.agentIds||[]).map(uname).join(', ')||'—'} · Unidade ${rs(c.unitBRL||0)} / ${mc(c.unitUSD||0,'USD')} · Telegram ${c.tg?.chat?'conectado':'não conectado'}</p>
    <div class="acts">${[['aporte','+ Aporte'],['deposito','+ Depósito'],['saque','+ Saque'],['custo','+ Custo'],['retirada','+ Devolução'],['ajuste','+ Ajuste']].map(([k,n])=>`<button class="btn sm" data-led="${k}">${n}</button>`).join('')}<button class="btn sm pri" id="nacc">+ Conta</button></div>
    ${finKPIs(f,true)}
-   <div class="sec"><h2>Contas</h2></div>${accTable(Object.values(f.acc).map(a=>ACC(a.id)).filter(Boolean),false)}
+   <div class="sec"><h2>Contas</h2></div>${accTable(Object.keys(f.acc).map(ACC).filter(Boolean),false,cid)}
    <div class="sec"><h2>Extrato</h2><span class="hint">mais recente primeiro</span></div>${extratoTable(cid,true)}
    <div class="sec"><h2>Apostas</h2></div>${allocTableC(cid)}`;
-  $$('[data-led]').forEach(b=>b.onclick=()=>ledModal(cid,b.dataset.led));$('#nacc').onclick=()=>accModal(cid)}
-function accTable(accs,showClient){if(!accs.length)return'<div class="empty">Nenhuma conta.</div>';
-  return`<div class="scroll"><table class="rows"><thead><tr>${showClient?'<th data-r="nl">Cliente</th>':''}<th data-r="t">Casa</th><th>Titular</th><th data-r="nl">Aparelho / chip</th><th data-r="nl">Status</th><th class="n" data-r="x">Depositado</th><th class="n" data-r="x">Sacado</th><th class="n">Resultado</th><th class="n">Em jogo</th><th class="n" data-r="a">Saldo livre</th></tr></thead><tbody>${
-   accs.sort((a,b)=>(a.status==='encerrada')-(b.status==='encerrada')||a.house.localeCompare(b.house)).map(a=>{const x=FIN[a.clientId]?.acc[a.id]||{},p=PRIV(a.id),ph=D.phones.find(z=>z.id===p.phoneId),ch=D.chips.find(z=>z.id===p.chipId);
-    return`<tr class="click" data-acc="${a.id}">${showClient?`<td>${esc(uname(a.clientId))}</td>`:''}<td><b>${esc(accName(a))}</b></td><td>${esc(p.owner||'—')}</td><td>${esc([ph?.nick,ch?.number].filter(Boolean).join(' · ')||'—')}</td>
+  $$('[data-led]').forEach(b=>b.onclick=()=>{const t=b.dataset.led;if(t==='saque'||t==='ajuste'){pickAcc(cid,id=>t==='saque'?saqueModal(id):ledModal(cid,'ajuste',id));return}ledModal(cid,t)});$('#nacc').onclick=()=>accModal(null,[cid])}
+function pickAcc(cid,fn){const accs=D.accounts.filter(a=>accClients(a).includes(cid));if(!accs.length){toast('Cadastre uma conta primeiro');return}if(accs.length===1){fn(accs[0].id);return}
+  openModal(`<div class="mh"><h2>Qual conta?</h2><button class="btn ghost" data-close>Fechar</button></div>${accs.map(a=>`<button class="btn" style="width:100%;margin-bottom:8px;justify-content:space-between" data-pk="${a.id}"><span>${esc(accName(a))}</span><span class="hint">${a.status==='encerrada'?'encerrada':mc(AF[a.id]?.saldo||0,accCur(a))}</span></button>`).join('')}`);
+  $$('[data-pk]').forEach(b=>b.onclick=()=>{closeModal();fn(b.dataset.pk)})}
+function accTable(accs,showClient,cid){if(!accs.length)return'<div class="empty">Nenhuma conta.</div>';
+  return`<div class="scroll"><table class="rows"><thead><tr><th data-r="t">Conta</th><th data-r="nl">Clientes</th><th>Titular</th><th data-r="nl">Aparelho / chip</th><th data-r="nl">Status</th><th class="n" data-r="x">Depositado</th><th class="n" data-r="x">Sacado</th><th class="n">Resultado</th><th class="n">Em jogo</th><th class="n" data-r="a">Saldo livre</th></tr></thead><tbody>${
+   accs.sort((a,b)=>(a.status==='encerrada')-(b.status==='encerrada')||a.house.localeCompare(b.house)).map(a=>{const x=AF[a.id]||{},cur=accCur(a),p=PRIV(a.id),ph=D.phones.find(z=>z.id===p.phoneId),ch=D.chips.find(z=>z.id===p.chipId);
+    const who=accClients(a).map(id=>uname(id)+(cid&&accClients(a).length>1&&id===cid?` (${Math.round((x.share?x.share(id):1)*100)}%)`:'')).join(', ');
+    return`<tr class="click" data-acc="${a.id}"><td><b>${esc(accName(a))}</b> <span class="hint">${SYM[cur]}</span></td><td>${esc(who)}</td><td>${esc(p.owner||'—')}</td><td>${esc([ph?.nick,ch?.number].filter(Boolean).join(' · ')||'—')}</td>
      <td>${a.status==='encerrada'?`<span class="tag t-void">encerrada${a.closeWhy?' · '+esc(a.closeWhy):''}</span>`:a.limited?'<span class="tag t-warn">limitada</span>':'<span class="tag t-ok">ativa</span>'}</td>
-     <td class="n">${rs(x.dep)}</td><td class="n">${rs(x.saq)}</td><td class="n ${cls(x.res)}">${brl(x.res)}</td><td class="n">${rs(x.emJogo)}</td><td class="n"><b>${a.status==='encerrada'?'—':rs(x.saldo)}</b></td></tr>`}).join('')}</tbody></table></div>`}
-document.addEventListener('click',e=>{const r=e.target.closest('[data-acc]');if(r&&isStaff()){const a=ACC(r.dataset.acc);if(a)accModal(a.clientId,a.id)}});
+     <td class="n">${mc(x.dep,cur)}</td><td class="n">${mc(x.saq,cur)}</td><td class="n ${cls(x.res)}">${mcs(x.res,cur)}</td><td class="n">${mc(x.emJogo,cur)}</td><td class="n"><b>${a.status==='encerrada'?'—':mc(x.saldo,cur)}</b></td></tr>`}).join('')}</tbody></table></div>`}
+document.addEventListener('click',e=>{const r=e.target.closest('[data-acc]');if(r&&isStaff()){const a=ACC(r.dataset.acc);if(a)accModal(a.id)}});
+const legDesc=l=>{const a=ACC(l.accountId),cur=accCur(a);return{a,cur}};
 function extratoRows(cid){const f=FIN[cid];const rows=[];
-  for(const l of D.ledger.filter(x=>x.clientId===cid))rows.push({t:ledT(l),l,txt:LT[l.type]+(l.accountId?' · '+accName(ACC(l.accountId)):'')+(l.costKind?' · '+l.costKind:''),v:['retirada','deposito','custo'].includes(l.type)?-num(l.amount):num(l.amount),note:l.note,by:l.by,void:l.void});
+  for(const l of D.ledger.filter(x=>x.clientId===cid)){const{a,cur}=legDesc(l),acc=a?' · '+accName(a):'';
+    if(l.type==='deposito')rows.push({t:ledT(l),l,txt:'Depósito na casa'+acc,v:-brlOf(l,cur,S),note:[cur==='USD'?`${mc(l.amount,cur)} na conta`:'',l.note].filter(Boolean).join(' · '),by:l.by,void:l.void});
+    else if(l.type==='saque')rows.push({t:ledT(l),l,txt:'Saque da casa'+acc,v:brlOf(l,cur,S),note:[cur==='USD'?`${mc(l.amount,cur)} da conta`:'',l.note].filter(Boolean).join(' · '),by:l.by,void:l.void});
+    else if(l.type==='ajuste')continue;
+    else if(l.type==='perda')rows.push({t:ledT(l),l,txt:'Prejuízo da conta encerrada'+acc,v:null,info:rs(l.amount),note:'Será recuperado antes de nova comissão'+(l.note?' · '+l.note:''),by:l.by,void:l.void});
+    else rows.push({t:ledT(l),l,txt:LT[l.type]+(l.costKind?' · '+l.costKind:''),v:['retirada','custo'].includes(l.type)?-num(l.amount):num(l.amount),note:l.note,by:l.by,void:l.void})}
   for(const c of f.com)rows.push({t:c.t+1e-3,txt:`Divisão de lucro · ${accName(ACC(c.acc))}`,v:-(c.base-c.cli),note:`Lucro no saque ${rs(c.lucro)}${c.rec>0.004?`, ${rs(c.rec)} recuperou prejuízo`:''}; ${rs(c.base)} dividido: ${rs(c.cli)} seu, ${rs(c.base-c.cli)} comissão`});
-  for(const e of f.evs.filter(e=>e.k==='perda'))rows.push({t:e.t,txt:`Prejuízo da conta encerrada · ${accName(ACC(e.acc))}`,v:null,info:rs(e.v),note:'Capital que não voltou; será recuperado antes de nova comissão'});
   return rows.sort((a,b)=>b.t-a.t)}
 function extratoTable(cid,staff){const rows=extratoRows(cid);if(!rows.length)return'<div class="empty">Sem movimentações.</div>';
-  return`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Data</th><th data-r="t">Movimento</th><th class="n" data-r="a">Valor</th><th data-r="nl full">Detalhe</th>${staff?'<th></th>':''}</tr></thead><tbody>${rows.map(r=>`<tr${r.void?' class="void"':''}><td>${dtBR(r.t)}</td><td><b>${esc(r.txt)}</b>${r.void?` <span class="tag t-void">estornado</span>`:''}</td>
+  return`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Data</th><th data-r="t">Movimento</th><th class="n" data-r="a">Valor (R$)</th><th data-r="nl full">Detalhe</th>${staff?'<th></th>':''}</tr></thead><tbody>${rows.map(r=>`<tr${r.void?' class="void"':''}><td>${dtBR(r.t)}</td><td><b>${esc(r.txt)}</b>${r.void?` <span class="tag t-void">estornado</span>`:''}</td>
    <td class="n ${r.v==null?'neg':''}">${r.v==null?r.info:(r.l&&['deposito','saque'].includes(r.l.type)?'':sg(r.v))+rs(r.v)}</td><td class="hint">${esc(r.note||'')}${r.by&&staff?`${r.note?" · ":""}por ${esc(uname(r.by))}`:''}${r.void&&r.l.voidWhy?` · estorno: ${esc(r.l.voidWhy)}`:''}</td>
-   ${staff?`<td>${r.l&&!r.void?`<button class="btn ghost sm" data-void="${r.l.id}">Estornar</button>`:''}</td>`:''}</tr>`).join('')}</tbody></table></div>
-   <p class="hint">Depósitos e saques movem dinheiro entre o caixa e as casas. A divisão de lucro acontece só quando um saque tem lucro novo.</p>`}
+   ${staff?`<td>${r.l&&!r.void&&!r.l.group?`<button class="btn ghost sm" data-void="${r.l.id}">Estornar</button>`:r.l&&!r.void&&r.l.group?`<button class="btn ghost sm" data-void="${r.l.id}">Estornar saque</button>`:''}</td>`:''}</tr>`).join('')}</tbody></table></div>
+   <p class="hint">Depósitos e saques mostram em R$ o valor que saiu/entrou do caixa. A divisão de lucro acontece só quando um saque tem lucro novo.</p>`}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-void]');if(!b||!isStaff())return;const l=D.ledger.find(x=>x.id===b.dataset.void);if(!l)return;
-  const why=await ask({title:'Estornar lançamento',msg:`${esc(LT[l.type])} de ${rs(l.amount)}${l.date?' em '+dBR(l.date):''}. O lançamento continua no extrato, riscado, com o motivo.`,input:true,placeholder:'ex.: valor digitado errado',ok:'Estornar',danger:true});if(why===null)return;
-  await save([{op:'update',c:'ledger',id:l.id,v:{void:true,voidWhy:why,voidBy:ME.id,voidAt:Date.now()}}],'Lançamento estornado')});
-function allocTableC(cid){const L=D.allocs.filter(a=>a.clientId===cid).map(a=>({a,b:D.bets.find(x=>x.id===a.betId)})).filter(x=>x.b).sort((x,y)=>byDesc(x.b,y.b)).slice(0,60);
+  const grp=l.group?D.ledger.filter(x=>x.group===l.group&&!x.void):[l];
+  const why=await ask({title:'Estornar lançamento',msg:`${esc(LT[l.type])}${grp.length>1?` (${grp.length} clientes da conta)`:''}${l.date?' em '+dBR(l.date):''}. O lançamento continua no extrato, riscado, com o motivo.`,input:true,placeholder:'ex.: valor digitado errado',ok:'Estornar',danger:true});if(why===null)return;
+  await save(grp.map(x=>({op:'update',c:'ledger',id:x.id,v:{void:true,voidWhy:why,voidBy:ME.id,voidAt:Date.now()}})),'Lançamento estornado')});
+function allocTableC(cid){const L=D.allocs.filter(a=>(a.clientIds||[a.clientId]).includes(cid)).map(a=>({a,b:D.bets.find(x=>x.id===a.betId)})).filter(x=>x.b).sort((x,y)=>byDesc(x.b,y.b)).slice(0,60);
   if(!L.length)return'<div class="empty">Nenhuma aposta ainda.</div>';
-  return`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Jogo</th><th data-r="t">Aposta</th><th data-r="nl">Conta</th><th class="n">Valor</th><th class="n">Odd</th><th data-r="nl">Status</th><th class="n" data-r="a">Lucro</th></tr></thead><tbody>${L.map(({a,b})=>`<tr class="click" data-bet="${b.id}"><td>${dBR(b.date)} ${esc(b.time)}</td><td><b>${esc(betTitle(b))}</b></td><td>${esc(accName(ACC(a.accountId))||a.house)}</td><td class="n">${rs(a.stake)}</td><td class="n">${b.kind==='system'?'—':odd(a.odds)}</td><td>${tagRes(allocOn(a)?a.result:'canceled')}</td><td class="n ${cls(allocPL(a))}">${allocDone(a)?brl(allocPL(a)):''}</td></tr>`).join('')}</tbody></table></div>`}
+  return`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Jogo</th><th data-r="t">Aposta</th><th data-r="nl">Conta</th><th class="n">Valor</th><th class="n">Odd</th><th data-r="nl">Status</th><th class="n" data-r="a">Resultado</th></tr></thead><tbody>${L.map(({a,b})=>{const cur=a.cur||accCur(ACC(a.accountId));return`<tr class="click" data-bet="${b.id}"><td>${dBR(betDay(b))}</td><td><b>${esc(betTitle(b))}</b></td><td>${esc(accName(ACC(a.accountId))||a.house)}</td><td class="n">${mc(a.stake,cur)}</td><td class="n">${a.kind==='system'?'—':odd(a.odds)}</td><td>${tagRes(allocOn(a)?a.result:'canceled')}</td><td class="n ${cls(allocPL(a))}">${allocDone(a)?mcs(allocPL(a),cur):''}</td></tr>`}).join('')}</tbody></table></div>`}
 
-/* ---- lançamento no extrato ---- */
-function ledModal(cid,type,accId){const c=U(cid);const accs=D.accounts.filter(a=>a.clientId===cid&&(a.status!=='encerrada'||type==='saque'||type==='ajuste'));
+/* ---- lançamentos do cliente (aporte, devolução, depósito, custo) e ajuste de conta ---- */
+function ledModal(cid,type,accId){const c=U(cid);const accs=D.accounts.filter(a=>accClients(a).includes(cid)&&(a.status!=='encerrada'||type==='ajuste'));
   const myPh=D.phones.filter(p=>isA()||p.agentId===ME.id),myCh=D.chips.filter(p=>isA()||p.agentId===ME.id);
+  const TT={aporte:'Aporte do cliente',retirada:'Devolução ao cliente',deposito:'Depósito na casa',custo:'Custo',ajuste:'Ajuste de saldo da conta'};
   openModal(`<div class="mh"><div><h2>Novo lançamento</h2><p class="sub">${esc(c.name)}</p></div><button class="btn ghost" data-close>Fechar</button></div>
-   <form id="lf" class="grid">${fld('Tipo',`<select name="type">${opt(Object.entries(LT),type)}</select>`)}
-    ${fld('Conta',`<select name="acc">${opt([['','—'],...accs.map(a=>[a.id,accName(a)+(a.status==='encerrada'?' (encerrada)':'')])],accId||'')}</select>`)}
-    ${fld('Valor (R$)',inp('amount','','num','required'))}${fld('Data',inp('date',today(),'date'))}${fld('Hora',inp('time',nowHM(),'time'))}
+   <form id="lf" class="grid">${fld('Tipo',`<select name="type">${opt(Object.entries(TT),type)}</select>`)}
+    ${fld('Conta',`<select name="acc">${opt(accs.map(a=>[a.id,accName(a)+' ('+SYM[accCur(a)]+')'+(a.status==='encerrada'?' · encerrada':'')]),accId||accs[0]?.id||'')}</select>`)}
+    ${fld('<span id="amtl">Valor</span>',inp('amount','','num','required'))}${fld('<span id="brll">Quanto saiu do caixa em R$</span>',inp('brl','','num'))}
+    ${fld('Data',inp('date',today(),'date'))}${fld('Hora',inp('time',nowHM(),'time'))}
     ${fld('Tipo de custo',`<select name="costKind">${opt(COSTK,'Chip')}</select>`)}${fld('Aparelho / chip (opcional)',`<select name="ref">${opt([['',' —'],...myPh.map(p=>['p:'+p.id,'Aparelho '+(p.nick||p.model)]),...myCh.map(p=>['c:'+p.id,'Chip '+p.number])],'')}</select>`)}
     ${fld('Observação',inp('note',''),1)}<p class="hint wide" id="lhelp"></p>
     <div class="row wide"><button class="btn pri">Salvar</button></div></form>`);
-  const f=$('#lf');const sync=()=>{const t=val(f,'type');f.querySelector('[name=acc]').closest('label').hidden=!['deposito','saque','ajuste'].includes(t);
+  const f=$('#lf'),A=()=>ACC(val(f,'acc'));
+  const sync=()=>{const t=val(f,'type'),a=A(),cur=a?accCur(a):'BRL',accT=['deposito','ajuste'].includes(t);
+    f.querySelector('[name=acc]').closest('label').hidden=!accT;
+    f.querySelector('[name=brl]').closest('label').hidden=!(t==='deposito'&&cur==='USD');
     f.querySelector('[name=costKind]').closest('label').hidden=f.querySelector('[name=ref]').closest('label').hidden=t!=='custo';
-    $('#lhelp').textContent={aporte:'Dinheiro que o cliente entregou para investir.',retirada:'Dinheiro devolvido ao cliente (sai da banca dele).',deposito:'Dinheiro do caixa que entrou na conta da casa.',saque:'Dinheiro que saiu da casa. Se tiver lucro novo, a divisão é calculada sozinha.',custo:'Despesa paga com o dinheiro do cliente (celular, chip…). Entra como prejuízo a recuperar antes da próxima comissão.',ajuste:'Corrige o saldo da conta (bônus, diferença de conferência). Use negativo para diminuir.'}[t]};
-  f.querySelector('[name=type]').onchange=sync;sync();
-  f.onsubmit=async e=>{e.preventDefault();const t=val(f,'type'),amt=num(val(f,'amount')),acc=val(f,'acc');
-    if(!amt||(t!=='ajuste'&&amt<0)){toast('Informe um valor válido');return}if(['deposito','saque','ajuste'].includes(t)&&!acc){toast('Escolha a conta');return}
-    const ref=val(f,'ref');const v={clientId:cid,agentIds:c.agentIds||[],type:t,amount:amt,accountId:['deposito','saque','ajuste'].includes(t)?acc:'',date:val(f,'date')||today(),time:val(f,'time'),note:val(f,'note'),
-      costKind:t==='custo'?val(f,'costKind'):'',phoneId:t==='custo'&&ref.startsWith('p:')?ref.slice(2):'',chipId:t==='custo'&&ref.startsWith('c:')?ref.slice(2):'',by:ME.id,createdAt:Date.now()};
-    const id=nid('l');if(await save([{op:'set',c:'ledger',id,v}],LT[t]+' registrado')){closeModal();
-      if(wants(c,'extrato'))notify([{chat:c.tg.chat,text:`💰 ${LT[t]}: ${rs(amt)}${v.accountId?'\nConta: '+ACC(acc)?.house:''}${v.note?'\n'+v.note:''}\nRegistrado por ${ME.name}`}])}}}
+    $('#amtl').textContent=accT?`Valor na conta (${SYM[cur]})`:'Valor (R$)';
+    $('#lhelp').textContent={aporte:'Dinheiro que o cliente entregou para investir.',retirada:'Dinheiro devolvido ao cliente (sai da banca dele).',deposito:cur==='USD'?'Quanto entrou na conta em dólar e quanto isso custou em reais.':'Dinheiro do caixa do cliente que entrou na conta.',custo:'Despesa paga com o dinheiro do cliente (celular, chip…). Entra como prejuízo a recuperar antes da próxima comissão.',ajuste:'Corrige o saldo da conta (bônus, diferença de conferência). Negativo para diminuir. Vale para a conta inteira.'}[t]};
+  f.querySelector('[name=type]').onchange=sync;f.querySelector('[name=acc]').onchange=sync;
+  f.querySelector('[name=amount]').oninput=()=>{const a=A();if(a&&accCur(a)==='USD'&&!f.querySelector('[name=brl]').dataset.m)f.querySelector('[name=brl]').value=String(R2(num(val(f,'amount'))*num(S.usdRate))).replace('.',',')};
+  f.querySelector('[name=brl]').oninput=e=>e.target.dataset.m=1;sync();
+  f.onsubmit=async e=>{e.preventDefault();const t=val(f,'type'),amt=num(val(f,'amount')),a=['deposito','ajuste'].includes(t)?A():null,cur=a?accCur(a):'BRL';
+    if(!amt||(t!=='ajuste'&&amt<0)){toast('Informe um valor válido');return}if(['deposito','ajuste'].includes(t)&&!a){toast('Escolha a conta');return}
+    const ref=val(f,'ref');const v={clientId:cid,agentIds:a?(a.agentIds||[]):(c.agentIds||[]),type:t,amount:amt,date:val(f,'date')||today(),time:val(f,'time'),note:val(f,'note'),by:ME.id,createdAt:Date.now()};
+    if(a){v.accountId=a.id;v.clientIds=accClients(a);v.cur=cur}
+    if(t==='deposito')v.brl=cur==='USD'?(num(val(f,'brl'))||R2(amt*num(S.usdRate))):amt;
+    if(t==='custo'){v.costKind=val(f,'costKind');v.phoneId=ref.startsWith('p:')?ref.slice(2):'';v.chipId=ref.startsWith('c:')?ref.slice(2):''}
+    if(await save([{op:'set',c:'ledger',id:nid('l'),v}],TT[t]+' registrado')){closeModal();
+      if(t!=='ajuste'&&wants(c,'extrato'))notify([{chat:c.tg.chat,text:`💰 ${TT[t]}: ${a?mc(amt,cur):rs(amt)}${t==='deposito'&&cur==='USD'?` (${rs(v.brl)})`:''}${a?'\nConta: '+a.house:''}${v.note?'\n'+v.note:''}\nRegistrado por ${ME.name}`}])}}}
+
+/* ---- saque: o site sugere a divisão pelo capital de cada cliente; o agente confirma ou edita ---- */
+function saqueModal(accId){const a=ACC(accId),af=AF[accId],cur=accCur(a),ids=accClients(a);
+  openModal(`<div class="mh"><div><h2>Saque · ${esc(accName(a))}</h2><p class="sub">Saldo livre ${mc(af.saldo,cur)} · capital ainda dentro ${mc(af.cap,cur)}</p></div><button class="btn ghost" data-close>Fechar</button></div>
+   <form id="sqf" class="grid">${fld(`Valor sacado (${SYM[cur]})`,inp('amount','','num','required'))}${cur==='USD'?fld('Quanto entrou em R$',inp('brl','','num','required')):''}
+    ${fld('Data',inp('date',today(),'date'))}${fld('Hora',inp('time',nowHM(),'time'))}
+    <div class="wide"><div class="hint" style="font-weight:700;margin:6px 0">Divisão entre os clientes da conta (sugestão pelo capital de cada um; pode editar)</div>
+     ${ids.map(id=>`<div class="row" style="flex-wrap:nowrap;margin-bottom:6px"><span style="flex:1">${esc(uname(id))} <span class="hint">${Math.round(af.share(id)*100)}% do capital</span></span><input class="w" style="width:120px" data-sq="${id}" inputmode="decimal"></div>`).join('')}
+     <p class="hint" id="sqsum"></p></div>
+    ${fld('Observação',inp('note',''),1)}<div class="row wide"><button class="btn pri">Registrar saque</button></div></form>`);
+  const f=$('#sqf'),ins=$$('[data-sq]');let man=false;
+  const fill=()=>{if(man)return;const sp=suggestSplit(af,num(val(f,'amount')));ins.forEach(x=>x.value=String(sp[x.dataset.sq]||0).replace('.',','));sum()};
+  const sum=()=>{const t=ins.reduce((s,x)=>s+num(x.value),0),tot=num(val(f,'amount'));$('#sqsum').innerHTML=Math.abs(t-tot)>0.009?`<span class="neg">A divisão soma ${mc(t,cur)}, mas o saque é ${mc(tot,cur)}.</span>`:`Soma ${mc(t,cur)}.`};
+  f.querySelector('[name=amount]').oninput=()=>{fill();if(cur==='USD'&&!f.querySelector('[name=brl]').dataset.m)f.querySelector('[name=brl]').value=String(R2(num(val(f,'amount'))*num(S.usdRate))).replace('.',',')};
+  f.querySelector('[name=brl]')?.addEventListener('input',e=>e.target.dataset.m=1);ins.forEach(x=>x.oninput=()=>{man=true;sum()});
+  f.onsubmit=async e=>{e.preventDefault();const tot=num(val(f,'amount'));if(!(tot>0)){toast('Informe o valor sacado');return}
+    const parts=ins.map(x=>({id:x.dataset.sq,v:num(x.value)})).filter(p=>p.v>0),st=parts.reduce((s,p)=>s+p.v,0);if(Math.abs(st-tot)>0.009){toast('A divisão precisa somar o valor sacado');return}
+    const brlTot=cur==='USD'?num(val(f,'brl')):tot;if(!(brlTot>0)){toast('Informe quanto entrou em R$');return}
+    const g=nid('g'),now=Date.now(),ops=[];let acc=0;
+    parts.forEach((p,i)=>{const b=i===parts.length-1?R2(brlTot-acc):R2(brlTot*p.v/tot);acc+=b;const c=U(p.id);
+      ops.push({op:'set',c:'ledger',id:nid('l'),v:{clientId:p.id,clientIds:ids,agentIds:a.agentIds||[],accountId:a.id,cur,type:'saque',amount:p.v,brl:b,group:g,date:val(f,'date')||today(),time:val(f,'time'),note:val(f,'note'),by:ME.id,createdAt:now}})});
+    if(await save(ops,'Saque registrado')){closeModal();for(const p of parts){const c=U(p.id);if(wants(c,'extrato'))notify([{chat:c.tg.chat,text:`💰 Saque da conta ${a.house}: sua parte ${mc(p.v,cur)}\nRegistrado por ${ME.name}`}])}}}}
 
 /* ---- contas ---- */
-function accModal(cid,id){const c=U(cid),a=id?ACC(id):null,p=id?PRIV(id):{};const ags=c.agentIds||[];
-  const phs=D.phones.filter(x=>isA()||ags.includes(x.agentId)),chs=D.chips.filter(x=>isA()||ags.includes(x.agentId));const x=a?FIN[cid]?.acc[a.id]:null;
-  openModal(`<div class="mh"><div><h2>${a?'Conta '+esc(accName(a)):'Nova conta'}</h2><p class="sub">Cliente: ${esc(c.name)}</p></div><button class="btn ghost" data-close>Fechar</button></div>
-   ${a&&x?`<div class="kp">${kpi('Saldo livre',rs(x.saldo))}${kpi('Em jogo',rs(x.emJogo))}${kpi('Resultado',brl(x.res),'',cls(x.res))}${kpi('Capital ainda dentro',rs(x.cap))}</div>`:''}
-   <form id="af" class="grid">${fld('Casa',`<input name="house" list="dlh" value="${esc(a?.house||S.book||'')}" required><datalist id="dlh">${S.books.map(b=>`<option value="${esc(b)}">`).join('')}</datalist>`)}
+function accModal(id,preClients){const a=id?ACC(id):null,p=id?PRIV(id):{};const myClients=clients();const sel=new Set(a?accClients(a):(preClients||[]));
+  const x=a?AF[a.id]:null,cur=a?accCur(a):null;
+  const phs=D.phones.filter(z=>isA()||z.agentId===ME.id||(a?.agentIds||[]).includes(z.agentId)),chs=D.chips.filter(z=>isA()||z.agentId===ME.id||(a?.agentIds||[]).includes(z.agentId));
+  openModal(`<div class="mh"><div><h2>${a?'Conta '+esc(accName(a)):'Nova conta'}</h2>${a?`<p class="sub">${esc(accWho(a))} · moeda ${SYM[cur]} · unidade ${mc(accUnit({...a,cur},D),cur)}</p>`:''}</div><button class="btn ghost" data-close>Fechar</button></div>
+   ${a&&x?`<div class="kp">${kpi('Saldo livre',mc(x.saldo,cur))}${kpi('Em jogo',mc(x.emJogo,cur))}${kpi('Resultado',mcs(x.res,cur),'',cls(x.res))}${kpi('Capital ainda dentro',mc(x.cap,cur))}</div>`:''}
+   <form id="af" class="grid">${fld('Casa',`<select name="house">${opt(houses().map(h=>[h.name,h.name+' ('+SYM[h.cur]+')']),a?.house||S.book||'1win')}</select>`)}
     ${fld('Apelido (ex.: conta 2)',inp('nick',a?.nick))}${fld('Titular da conta',inp('owner',p.owner))}${fld('Login na casa (sem senha)',inp('login',p.login))}
-    ${fld('Aparelho',`<select name="phoneId">${opt([['','—'],...phs.map(z=>[z.id,(z.nick||z.model)+(z.agentId!==ME.id&&!isA()?' ('+uname(z.agentId)+')':'')])],p.phoneId||'')}</select>`)}
+    ${fld('Aparelho',`<select name="phoneId">${opt([['','—'],...phs.map(z=>[z.id,(z.nick||z.model)])],p.phoneId||'')}</select>`)}
     ${fld('Chip',`<select name="chipId">${opt([['','—'],...chs.map(z=>[z.id,z.number+(z.carrier?' · '+z.carrier:'')])],p.chipId||'')}</select>`)}
+    <div class="wide"><div class="hint" style="font-weight:700">Clientes que usam esta conta</div>${[...new Set([...myClients.map(c=>c.id),...sel])].map(cid=>`<label class="c"><input type="checkbox" name="cl_${cid}" ${sel.has(cid)?'checked':''} ${!myClients.some(c=>c.id===cid)?'disabled':''}> ${esc(uname(cid))}</label>`).join('')||'<p class="hint">Nenhum cliente na sua carteira.</p>'}</div>
     <label class="c wide"><input type="checkbox" name="limited" ${a?.limited?'checked':''}> Conta limitada (continua aberta)</label>
     ${fld('Observações',inp('notes',p.notes),1)}
-    <div class="row wide"><button class="btn pri">Salvar</button>${a?`${a.status!=='encerrada'?'<button type="button" class="btn sm" id="adep">Depositar</button><button type="button" class="btn sm" id="asaq">Sacar</button><button type="button" class="btn dng" id="aclose">Encerrar conta</button>':'<button type="button" class="btn" id="areop">Reabrir conta</button>'}`:''}</div></form>
-   <p class="hint">O cliente vê só a casa e o saldo das contas abertas. Titular, login, aparelho e chip ficam visíveis apenas para agentes e administradores.</p>`);
+    <div class="row wide"><button class="btn pri">Salvar</button>${a?`${a.status!=='encerrada'?'<button type="button" class="btn sm" id="adep">Depositar</button><button type="button" class="btn sm" id="asaq">Sacar</button><button type="button" class="btn sm" id="aaj">Ajustar saldo</button><button type="button" class="btn dng" id="aclose">Encerrar conta</button>':'<button type="button" class="btn sm" id="asaq">Registrar saque</button>'+(isA()?'<button type="button" class="btn" id="areop">Reabrir conta</button>':'')}`:''}</div></form>
+   <p class="hint">O cliente vê a casa e o saldo das contas dele. Titular, login, aparelho e chip ficam visíveis só para agentes e administradores.</p>`);
   const f=$('#af');
-  f.onsubmit=async e=>{e.preventDefault();const aid=id||nid('a');const pub={clientId:cid,agentIds:ags,house:val(f,'house'),nick:val(f,'nick'),limited:val(f,'limited')};
-    const pr={clientId:cid,agentIds:ags,owner:val(f,'owner'),login:val(f,'login'),phoneId:val(f,'phoneId'),chipId:val(f,'chipId'),notes:val(f,'notes')};
-    if(!pub.house){toast('Informe a casa');return}
+  f.onsubmit=async e=>{e.preventDefault();const ids=[...new Set([...myClients.filter(c=>val(f,'cl_'+c.id)).map(c=>c.id),...[...sel].filter(cid=>!myClients.some(c=>c.id===cid))])];
+    if(!ids.length){toast('Marque pelo menos um cliente');return}
+    const ags=[...new Set(ids.flatMap(cid=>U(cid)?.agentIds||[]))];if(isG()&&!ags.includes(ME.id))ags.push(ME.id);
+    const house=val(f,'house'),aid=id||nid('a');
+    const pub={house,cur:curOf(house),nick:val(f,'nick'),limited:val(f,'limited'),clientIds:ids,clientId:ids[0],agentIds:ags};
+    const pr={clientIds:ids,clientId:ids[0],agentIds:ags,owner:val(f,'owner'),login:val(f,'login'),phoneId:val(f,'phoneId'),chipId:val(f,'chipId'),notes:val(f,'notes')};
     const ops=[{op:a?'update':'set',c:'accounts',id:aid,v:a?pub:{...pub,status:'ativa',createdAt:Date.now(),by:ME.id}},{op:'set',c:'accpriv',id:aid,v:pr}];
-    if(!S.books.some(b=>sameHouse(b,pub.house))&&isA())ops.push({op:'set',c:'meta',id:'settings',v:{books:[...S.books,pub.house]},merge:true});
+    if(a&&JSON.stringify(accClients(a).slice().sort())!==JSON.stringify(ids.slice().sort())){for(const l of D.ledger.filter(l=>l.accountId===aid))ops.push({op:'update',c:'ledger',id:l.id,v:{clientIds:ids,agentIds:ags}});for(const x of D.allocs.filter(x=>x.accountId===aid))ops.push({op:'update',c:'allocs',id:x.id,v:{clientIds:ids,agentIds:ags}})}
     if(await save(ops,a?'Conta atualizada':'Conta criada'))closeModal()};
-  $('#adep')?.addEventListener('click',()=>ledModal(cid,'deposito',id));$('#asaq')?.addEventListener('click',()=>ledModal(cid,'saque',id));
+  $('#adep')?.addEventListener('click',()=>{const ids=accClients(a);if(ids.length===1)ledModal(ids[0],'deposito',id);else{openModal(`<div class="mh"><h2>Depósito de qual cliente?</h2><button class="btn ghost" data-close>Fechar</button></div>${ids.map(c=>`<button class="btn" style="width:100%;margin-bottom:8px" data-dc="${c}">${esc(uname(c))}</button>`).join('')}`);$$('[data-dc]').forEach(b=>b.onclick=()=>ledModal(b.dataset.dc,'deposito',id))}});
+  $('#asaq')?.addEventListener('click',()=>saqueModal(id));$('#aaj')?.addEventListener('click',()=>ledModal(accClients(a)[0],'ajuste',id));
   $('#areop')?.addEventListener('click',async()=>{if(await save([{op:'update',c:'accounts',id,v:{status:'ativa',closedAt:null,closeWhy:''}}],'Conta reaberta'))closeModal()});
-  $('#aclose')?.addEventListener('click',()=>{const pend=x?.nPend||0;
-    openModal(`<div class="mh"><h2>Encerrar ${esc(accName(a))}</h2><button class="btn ghost" data-close>Fechar</button></div>
-     ${pend?`<div class="alert">Esta conta tem ${pend} aposta${pend>1?'s':''} pendente${pend>1?'s':''}. Se encerrar agora, elas continuam valendo quando forem resolvidas.</div>`:''}
-     <p>Antes de encerrar, registre o último saque (se houver). Capital que ainda não voltou desta conta: <b>${rs(x?.cap||0)}</b>. Esse valor entra como <b>prejuízo a recuperar</b> do cliente.</p>
-     <p class="hint">Se depois a casa liberar o dinheiro, registre o saque normalmente: ele recupera o prejuízo.</p>
-     <form id="cf" class="grid">${fld('Motivo',`<select name="why">${opt(['Limitada','Bloqueada','Outro'],'Limitada')}</select>`)}${fld('Data',inp('date',today(),'date'))}<div class="row wide"><button class="btn dng">Encerrar conta</button></div></form>`);
-    $('#cf').onsubmit=async e=>{e.preventDefault();const cf=$('#cf');const dd=val(cf,'date')||today();const dt=dd===today()?Date.now():Date.parse(dd+'T23:59:59');/* encerra depois de tudo que foi lançado no dia */
-      if(await save([{op:'update',c:'accounts',id,v:{status:'encerrada',closedAt:isFinite(dt)?dt:Date.now(),closeWhy:val(cf,'why'),closedBy:ME.id}}],'Conta encerrada'))closeModal()}})}
+  $('#aclose')?.addEventListener('click',()=>closeAccModal(id))}
+/* encerramento: o capital que não voltou vira prejuízo; o agente decide quanto é de cada cliente (em R$) */
+function closeAccModal(id){const a=ACC(id),x=AF[id],cur=accCur(a),ids=accClients(a);
+  const sugg=cid=>{const c=x.cl[cid]||{cap:0,dep:0,depBRL:0};return R2(c.dep>0?c.cap*c.depBRL/c.dep:c.cap*rateOf(cur,S))};
+  openModal(`<div class="mh"><h2>Encerrar ${esc(accName(a))}</h2><button class="btn ghost" data-close>Fechar</button></div>
+   ${x.nPend?`<div class="alert">Esta conta tem ${x.nPend} aposta${x.nPend>1?'s':''} pendente${x.nPend>1?'s':''}. Elas continuam valendo quando forem resolvidas.</div>`:''}
+   <p>Antes de encerrar, registre o último saque (se houver). Capital que ainda não voltou: <b>${mc(x.cap,cur)}</b>. Esse valor vira <b>prejuízo a recuperar</b>; defina quanto é de cada cliente, em R$.</p>
+   <form id="cf" class="grid">${fld('Motivo',`<select name="why">${opt(['Limitada','Bloqueada','Outro'],'Limitada')}</select>`)}${fld('Data',inp('date',today(),'date'))}
+    <div class="wide">${ids.map(cid=>`<div class="row" style="flex-wrap:nowrap;margin-bottom:6px"><span style="flex:1">${esc(uname(cid))} <span class="hint">capital ${mc(x.cl[cid]?.cap||0,cur)}</span></span><input class="w" style="width:120px" data-ls="${cid}" inputmode="decimal" value="${String(sugg(cid)).replace('.',',')}"></div>`).join('')}<p class="hint">Sugestão: capital de cada um dentro da conta, pelo custo em R$ dos depósitos dele.</p></div>
+    <div class="row wide"><button class="btn dng">Encerrar conta</button></div></form>
+   <p class="hint">Se depois a casa liberar o dinheiro, registre o saque normalmente: ele recupera o prejuízo.</p>`);
+  $('#cf').onsubmit=async e=>{e.preventDefault();const cf=$('#cf');const dd=val(cf,'date')||today();const dt=dd===today()?Date.now():Date.parse(dd+'T23:59:59');
+    const ops=[{op:'update',c:'accounts',id,v:{status:'encerrada',closedAt:dt,closeWhy:val(cf,'why'),closedBy:ME.id}}];
+    for(const inpt of $$('[data-ls]')){const v=num(inpt.value);if(v>0)ops.push({op:'set',c:'ledger',id:nid('l'),v:{clientId:inpt.dataset.ls,clientIds:ids,agentIds:a.agentIds||[],accountId:id,cur,type:'perda',amount:v,date:dd,time:'23:59',note:'Encerramento: '+val(cf,'why'),by:ME.id,createdAt:dt}})}
+    if(await save(ops,'Conta encerrada'))closeModal()}}
 let CF={st:'open',q:''};
 function vContas(){const all=D.accounts.filter(a=>isA()||(a.agentIds||[]).includes(ME.id));
-  $('#main').innerHTML=`<h1>Contas</h1><p class="sub">Todas as contas nas casas${isG()?' dos seus clientes':''}. Toque numa conta para editar, depositar, sacar ou encerrar.</p>
-   <div class="filters" style="margin-top:14px"><input id="aq" placeholder="Buscar cliente, casa, titular…" value="${esc(CF.q)}"><select id="as">${opt([['open','Abertas'],['lim','Limitadas'],['closed','Encerradas'],['all','Todas']],CF.st)}</select><select id="ac"><option value="">+ Nova conta para…</option>${opt(clients().map(c=>[c.id,c.name]),'')}</select></div><div id="asum"></div><div id="al"></div>`;
-  const draw=()=>{const q=nz(CF.q);const L=all.filter(a=>(CF.st==='all'||(CF.st==='open'&&a.status!=='encerrada')||(CF.st==='lim'&&a.limited&&a.status!=='encerrada')||(CF.st==='closed'&&a.status==='encerrada'))&&(!q||nz([uname(a.clientId),a.house,a.nick,PRIV(a.id).owner].join(' ')).includes(q)));
-    const byH={};for(const a of L.filter(a=>a.status!=='encerrada')){const x=FIN[a.clientId]?.acc[a.id];if(!x)continue;const h=byH[a.house]=byH[a.house]||{n:0,s:0,j:0};h.n++;h.s+=x.saldo;h.j+=x.emJogo}
-    $('#asum').innerHTML=Object.keys(byH).length?`<div class="kp">${Object.entries(byH).map(([h,v])=>kpi(esc(h),rs(v.s),`${v.n} conta${v.n>1?'s':''} · ${rs(v.j)} em jogo`)).join('')}</div>`:'';
+  $('#main').innerHTML=`<div class="sec" style="margin-top:0"><h1>Contas</h1><button class="btn sm pri" id="nacc2">+ Nova conta</button></div><p class="sub">Contas nas casas${isG()?' dos seus clientes':''}. Toque numa conta para editar, depositar, sacar ou encerrar.</p>
+   <div class="filters" style="margin-top:14px;grid-template-columns:2fr 1fr"><input id="aq" placeholder="Buscar cliente, casa, titular…" value="${esc(CF.q)}"><select id="as">${opt([['open','Abertas'],['lim','Limitadas'],['closed','Encerradas'],['all','Todas']],CF.st)}</select></div><div id="asum"></div><div id="al"></div>`;
+  $('#nacc2').onclick=()=>accModal(null,[]);
+  const draw=()=>{const q=nz(CF.q);const L=all.filter(a=>(CF.st==='all'||(CF.st==='open'&&a.status!=='encerrada')||(CF.st==='lim'&&a.limited&&a.status!=='encerrada')||(CF.st==='closed'&&a.status==='encerrada'))&&(!q||nz([accWho(a),a.house,a.nick,PRIV(a.id).owner].join(' ')).includes(q)));
+    const byH={};for(const a of L.filter(a=>a.status!=='encerrada')){const x=AF[a.id];if(!x)continue;const h=byH[a.house]=byH[a.house]||{n:0,s:0,j:0,cur:accCur(a)};h.n++;h.s+=x.saldo;h.j+=x.emJogo}
+    $('#asum').innerHTML=Object.keys(byH).length?`<div class="kp">${Object.entries(byH).map(([h,v])=>kpi(esc(h),mc(v.s,v.cur),`${v.n} conta${v.n>1?'s':''} · ${mc(v.j,v.cur)} em jogo`)).join('')}</div>`:'';
     $('#al').innerHTML=accTable(L,true)};
-  $('#aq').oninput=e=>{CF.q=e.target.value;draw()};$('#as').onchange=e=>{CF.st=e.target.value;draw()};$('#ac').onchange=e=>{if(e.target.value)accModal(e.target.value);e.target.value=''};draw()}
-
+  $('#aq').oninput=e=>{CF.q=e.target.value;draw()};$('#as').onchange=e=>{CF.st=e.target.value;draw()};draw()}
 /* ---- aparelhos e chips ---- */
 function vAparelhos(){const mine=x=>isA()||x.agentId===ME.id;const P=D.phones.filter(mine),C=D.chips.filter(mine);
   const accOf=(k,id)=>D.accpriv.filter(p=>p[k]===id).map(p=>ACC(p.id)).filter(a=>a&&a.status!=='encerrada');
   $('#main').innerHTML=`<h1>Aparelhos e chips</h1><p class="sub">Organize qual celular e qual chip está em cada conta.</p>
    <div class="sec"><h2>Celulares</h2><button class="btn sm pri" id="np">+ Celular</button></div>
-   ${P.length?`<div class="scroll"><table class="rows"><thead><tr><th data-r="t">Apelido</th><th data-r="nl">Modelo</th><th data-r="a">Status</th><th>Chips</th><th>Contas abertas</th><th>Obs.</th></tr></thead><tbody>${P.map(p=>{const a=accOf('phoneId',p.id);return`<tr class="click" data-ph="${p.id}"><td><b>${esc(p.nick||'—')}</b></td><td>${esc(p.model)}</td><td><span class="tag ${p.status==='Em uso'?'t-ok':'t-void'}">${esc(p.status||'—')}</span></td><td>${C.filter(c=>c.phoneId===p.id).map(c=>esc(c.number)).join(', ')||'—'}</td><td>${a.map(x=>esc(uname(x.clientId)+' · '+accName(x))).join('<br>')||'—'}</td><td class="hint">${esc(p.notes||'')}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nenhum celular cadastrado.</div>'}
+   ${P.length?`<div class="scroll"><table class="rows"><thead><tr><th data-r="t">Apelido</th><th data-r="nl">Modelo</th><th data-r="a">Status</th><th>Chips</th><th>Contas abertas</th><th>Obs.</th></tr></thead><tbody>${P.map(p=>{const a=accOf('phoneId',p.id);return`<tr class="click" data-ph="${p.id}"><td><b>${esc(p.nick||'—')}</b></td><td>${esc(p.model)}</td><td><span class="tag ${p.status==='Em uso'?'t-ok':'t-void'}">${esc(p.status||'—')}</span></td><td>${C.filter(c=>c.phoneId===p.id).map(c=>esc(c.number)).join(', ')||'—'}</td><td>${a.map(x=>esc(accWho(x)+' · '+accName(x))).join('<br>')||'—'}</td><td class="hint">${esc(p.notes||'')}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nenhum celular cadastrado.</div>'}
    <div class="sec"><h2>Chips</h2><button class="btn sm pri" id="nc">+ Chip</button></div>
-   ${C.length?`<div class="scroll"><table class="rows"><thead><tr><th data-r="t">Número</th><th data-r="nl">Operadora</th><th>Celular</th><th data-r="a">Status</th><th>Contas abertas</th><th>Obs.</th></tr></thead><tbody>${C.map(c=>{const a=accOf('chipId',c.id);return`<tr class="click" data-ch="${c.id}"><td><b>${esc(c.number)}</b></td><td>${esc(c.carrier)}</td><td>${esc(D.phones.find(p=>p.id===c.phoneId)?.nick||'—')}</td><td><span class="tag ${c.status==='Em uso'?'t-ok':'t-void'}">${esc(c.status||'—')}</span></td><td>${a.map(x=>esc(uname(x.clientId)+' · '+accName(x))).join('<br>')||'—'}</td><td class="hint">${esc(c.notes||'')}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nenhum chip cadastrado.</div>'}
+   ${C.length?`<div class="scroll"><table class="rows"><thead><tr><th data-r="t">Número</th><th data-r="nl">Operadora</th><th>Celular</th><th data-r="a">Status</th><th>Contas abertas</th><th>Obs.</th></tr></thead><tbody>${C.map(c=>{const a=accOf('chipId',c.id);return`<tr class="click" data-ch="${c.id}"><td><b>${esc(c.number)}</b></td><td>${esc(c.carrier)}</td><td>${esc(D.phones.find(p=>p.id===c.phoneId)?.nick||'—')}</td><td><span class="tag ${c.status==='Em uso'?'t-ok':'t-void'}">${esc(c.status||'—')}</span></td><td>${a.map(x=>esc(accWho(x)+' · '+accName(x))).join('<br>')||'—'}</td><td class="hint">${esc(c.notes||'')}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nenhum chip cadastrado.</div>'}
    <p class="hint">Gastos com celular e chip entram no extrato do cliente pelo botão "+ Custo".</p>`;
   $('#np').onclick=()=>devModal('phones');$('#nc').onclick=()=>devModal('chips');
   $$('[data-ph]').forEach(r=>r.onclick=()=>devModal('phones',r.dataset.ph));$$('[data-ch]').forEach(r=>r.onclick=()=>devModal('chips',r.dataset.ch))}
@@ -860,16 +976,20 @@ function userModal(id){const u=id?U(id):{role:'client',agentIds:[],active:true};
    ${fld('Nome',inp('name',u.name,'text','required'))}${fld('Tipo de acesso',`<select name="role">${opt(Object.entries(ROLE),u.role)}</select>`)}
    ${id?fld('Usuário',`<input value="${esc(u.username)}" disabled>`):fld('Usuário (para entrar)',inp('username','','text','required autocapitalize="none"'))+fld('Senha inicial (mín. 6)',inp('pass','','text','required minlength="6"'))}
    ${fld('Telefone (com DDD)',inp('phone',u.phone,'tel'))}
+   <div class="wide grid" id="unbox" style="grid-template-columns:1fr 1fr">${fld('Unidade em R$',inp('unitBRL',id?u.unitBRL??'':S.unitBRL,'num'))}${fld('Unidade em US$',inp('unitUSD',id?u.unitUSD??'':S.unitUSD,'num'))}</div>
    <div class="wide" id="agbox"><div class="hint" style="font-weight:700">Agentes responsáveis (um ou mais)</div>${ags.map(a=>`<label class="c"><input type="checkbox" name="ag_${a.id}" ${(u.agentIds||[]).includes(a.id)?'checked':''}> ${esc(a.name)}</label>`).join('')||'<p class="hint">Cadastre um agente primeiro.</p>'}</div>
    ${id?`<label class="c wide"><input type="checkbox" name="active" ${u.active!==false?'checked':''}> Acesso ativo</label>`:''}
    <div class="row wide"><button class="btn pri">${id?'Salvar':'Cadastrar'}</button></div></form>
    ${id?'<p class="hint">Para trocar a senha de alguém, desative este acesso e cadastre um novo usuário. Senhas não ficam guardadas no site.</p>':''}`);
-  const f=$('#uf');const sync=()=>$('#agbox').hidden=val(f,'role')!=='client';f.querySelector('[name=role]').onchange=sync;sync();
+  const f=$('#uf');const sync=()=>{$('#agbox').hidden=$('#unbox').hidden=val(f,'role')!=='client'};f.querySelector('[name=role]').onchange=sync;sync();
   f.onsubmit=async e=>{e.preventDefault();const role=val(f,'role');const agentIds=role==='client'?ags.filter(a=>val(f,'ag_'+a.id)).map(a=>a.id):[];
-    const v={name:val(f,'name'),role,phone:val(f,'phone'),agentIds};
+    const v={name:val(f,'name'),role,phone:val(f,'phone'),agentIds};if(role==='client'){v.unitBRL=num(val(f,'unitBRL'));v.unitUSD=num(val(f,'unitUSD'))}
     if(id){v.active=val(f,'active');if(id===ME.id&&(!v.active||role!=='admin')){toast('Você não pode tirar o seu próprio acesso de administrador');return}
       const ops=[{op:'update',c:'users',id,v}];
-      if(JSON.stringify([...(u.agentIds||[])].sort())!==JSON.stringify([...agentIds].sort())){for(const n of ['accounts','accpriv','ledger','allocs'])for(const x of D[n].filter(x=>x.clientId===id))ops.push({op:'update',c:n,id:x.id,v:{agentIds}})}
+      if(JSON.stringify([...(u.agentIds||[])].sort())!==JSON.stringify([...agentIds].sort())){const agOf=cids=>[...new Set(cids.flatMap(c=>c===id?agentIds:(U(c)?.agentIds||[])))];
+        for(const n of ['ledger'])for(const x of D[n].filter(x=>x.clientId===id&&!x.accountId))ops.push({op:'update',c:n,id:x.id,v:{agentIds}});
+        for(const ac of D.accounts.filter(a=>accClients(a).includes(id))){const ag=agOf(accClients(ac));ops.push({op:'update',c:'accounts',id:ac.id,v:{agentIds:ag}});if(D.accpriv.some(p=>p.id===ac.id))ops.push({op:'update',c:'accpriv',id:ac.id,v:{agentIds:ag}});
+          for(const x of D.ledger.filter(l=>l.accountId===ac.id))ops.push({op:'update',c:'ledger',id:x.id,v:{agentIds:ag}});for(const x of D.allocs.filter(l=>l.accountId===ac.id))ops.push({op:'update',c:'allocs',id:x.id,v:{agentIds:ag}})}}
       for(let i=0;i<ops.length;i+=450)if(!await save(ops.slice(i,i+450)))return;toast('Salvo');closeModal();return}
     const un=val(f,'username').toLowerCase().replace(/[^a-z0-9._-]/g,''),pw=val(f,'pass');if(!un||pw.length<6){toast('Usuário e senha (mín. 6) obrigatórios');return}
     if(D.users.some(x=>x.username===un)){toast('Esse usuário já existe');return}
@@ -880,11 +1000,13 @@ function userModal(id){const u=id?U(id):{role:'client',agentIds:[],active:true};
       $('#cpy').onclick=async()=>{try{await navigator.clipboard.writeText(`Site: ${location.origin+location.pathname}\nUsuário: ${un}\nSenha: ${pw}`);toast('Copiado')}catch{toast('Não deu para copiar; selecione o texto e copie')}}}}}
 
 /* ---- ajustes (admin) ---- */
-function vAjustes(){$('#main').innerHTML=`<h1>Ajustes</h1><form class="card" id="sf" style="margin-top:14px"><div class="grid">
-   ${fld('Casas (uma por linha)',`<textarea name="books" style="min-height:120px">${esc(S.books.join('\n'))}</textarea>`,1)}
-   ${fld('Casa padrão',`<select name="book">${opt(S.books,S.book)}</select>`)}${fld('Esporte padrão',`<select name="sport">${opt(SPORTS,S.sport)}</select>`)}
-   ${fld('Unidade da aposta simples (% da banca)',inp('unitSimple',S.unitSimple,'num'))}${fld('Unidade por aposta do sistema (% da banca)',inp('unitSys',S.unitSys,'num'))}
+function vAjustes(){const H=houses();$('#main').innerHTML=`<h1>Ajustes</h1><form class="card" id="sf" style="margin-top:14px">
+   <h2>Casas de aposta</h2><p class="sub">A moeda define em que a conta é controlada.</p><div id="hl2">${H.map((h,i)=>`<div class="row" style="flex-wrap:nowrap;margin:6px 0"><input data-hn="${i}" value="${esc(h.name)}" style="flex:2"><select data-hc="${i}" style="flex:1">${opt([['USD','Dólar (US$)'],['BRL','Real (R$)']],h.cur)}</select></div>`).join('')}</div>
+   <button type="button" class="btn sm" id="addh">+ Casa</button>
+   <div class="grid" style="margin-top:16px">${fld('Casa padrão',`<select name="book">${opt(H.map(h=>h.name),S.book||'1win')}</select>`)}${fld('Cotação: US$ 1 = R$',inp('usdRate',S.usdRate,'num'))}
+   ${fld('Unidade padrão de novos clientes (R$)',inp('unitBRL',S.unitBRL,'num'))}${fld('Unidade padrão de novos clientes (US$)',inp('unitUSD',S.unitUSD,'num'))}
    ${fld('Endereço do serviço do Telegram',inp('worker',S.worker,'url'),1)}${fld('Usuário do bot (sem @)',inp('bot',S.bot))}</div>
+   <p class="hint">A cotação converte para R$ o dinheiro que está dentro das contas em dólar. Saques entram pelo valor real em R$ informado pelo agente.</p>
    <div class="row" style="margin-top:12px"><button class="btn pri">Salvar ajustes</button></div></form>
    <div class="card"><h2>Zerar dados</h2><p class="sub">Para recomeçar depois de testes. Usuários (clientes, agentes, administradores), Telegram e ajustes são mantidos. Antes de apagar, o site baixa uma cópia de segurança.</p>
     <label class="c"><input type="checkbox" id="rz_b" checked> Apostas e valores por cliente (${D.bets.length} apostas)</label>
@@ -892,8 +1014,12 @@ function vAjustes(){$('#main').innerHTML=`<h1>Ajustes</h1><form class="card" id=
     <label class="c"><input type="checkbox" id="rz_p"> Celulares e chips (${D.phones.length+D.chips.length})</label>
     <div class="row" style="margin-top:10px"><button class="btn dng" id="rz">Zerar dados…</button></div></div>
    <div class="card"><h2>Cópia de segurança</h2><p class="sub">Baixa tudo (usuários, apostas, contas, extratos) num arquivo. Guarde de vez em quando.</p><button class="btn" id="bk">Baixar cópia (JSON)</button></div>`;
-  const f=$('#sf');f.onsubmit=async e=>{e.preventDefault();const v={books:val(f,'books').split(/\n|,/).map(x=>x.trim()).filter(Boolean),book:val(f,'book'),sport:val(f,'sport'),unitSimple:num(val(f,'unitSimple'))||1.5,unitSys:num(val(f,'unitSys'))||1,worker:val(f,'worker'),bot:val(f,'bot').replace(/^@/,'')};
-    await save([{op:'set',c:'meta',id:'settings',v,merge:true}],'Ajustes salvos')};
+  const f=$('#sf');
+  $('#addh').onclick=()=>{const n=$$('[data-hn]').length;$('#hl2').insertAdjacentHTML('beforeend',`<div class="row" style="flex-wrap:nowrap;margin:6px 0"><input data-hn="${n}" placeholder="Nome da casa" style="flex:2"><select data-hc="${n}" style="flex:1">${opt([['USD','Dólar (US$)'],['BRL','Real (R$)']],'USD')}</select></div>`)};
+  f.onsubmit=async e=>{e.preventDefault();const hs=$$('[data-hn]').map(x=>({name:x.value.trim(),cur:$(`[data-hc="${x.dataset.hn}"]`).value})).filter(h=>h.name);
+    const v={houses:hs,book:val(f,'book'),usdRate:num(val(f,'usdRate'))||5,unitBRL:num(val(f,'unitBRL')),unitUSD:num(val(f,'unitUSD')),worker:val(f,'worker'),bot:val(f,'bot').replace(/^@/,'')};
+    const ops=[{op:'set',c:'meta',id:'settings',v,merge:true}];for(const a of D.accounts){const c=(hs.find(h=>sameHouse(h.name,a.house))||{}).cur;if(c&&a.cur!==c)ops.push({op:'update',c:'accounts',id:a.id,v:{cur:c}})}
+    await save(ops,'Ajustes salvos')};
   $('#rz').onclick=async()=>{const sel={bets:$('#rz_b').checked,acc:$('#rz_a').checked,ph:$('#rz_p').checked};
     const cols=[...(sel.bets?['bets','allocs']:[]),...(sel.acc?['accounts','accpriv','ledger']:[]),...(sel.ph?['phones','chips']:[])];
     if(!cols.length){toast('Marque o que quer apagar');return}
@@ -911,9 +1037,9 @@ function vInicio(){const f=FIN[ME.id];if(!f){$('#main').innerHTML='<div class="e
    <div style="margin-top:14px">${finKPIs(f,false)}</div>
    <div class="kp">${kpi('Lucro sacado',rs(f.lucroReal))}${kpi('Comissões descontadas',rs(f.comTot))}${f.carry>0.004?kpi('Prejuízo a recuperar',rs(f.carry),'antes de nova comissão','neg'):''}</div>
    <div class="sec"><h2>Suas contas abertas</h2></div>
-   ${open.length?`<div class="lc">${open.map(a=>`<div class="cc" style="cursor:default"><b>${esc(a.house)}</b><div class="l">Saldo livre<em>${rs(a.saldo)}</em></div><div class="l">Em jogo<em>${rs(a.emJogo)}</em></div></div>`).join('')}</div>`:'<div class="empty">Nenhuma conta aberta no momento.</div>'}
+   ${open.length?`<div class="lc">${open.map(a=>`<div class="cc" style="cursor:default"><b>${esc(a.house)}</b>${a.shared?` <span class="tag t-ok">compartilhada · sua parte ${Math.round(a.share*100)}%</span>`:''}<div class="l">Saldo livre${a.shared?' da conta':''}<em>${mc(a.saldo,a.cur)}</em></div><div class="l">Em jogo<em>${mc(a.emJogo,a.cur)}</em></div><div class="l">Sua parte em R$<em>${rs(a.myPatrBRL)}</em></div></div>`).join('')}</div>`:'<div class="empty">Nenhuma conta aberta no momento.</div>'}
    <div class="sec"><h2>Apostas pendentes</h2><a class="hint" href="#apostas">ver todas (${pend})</a></div><div id="plist"></div><span id="psum" hidden></span>
-   <p class="hint" style="margin-top:20px">Como lemos os números: aposta pendente não é prejuízo, o valor fica "em jogo". O lucro é dividido só quando há saque de uma casa com lucro novo; prejuízo de conta encerrada é recuperado antes de qualquer comissão.</p>`;
+   <p class="hint" style="margin-top:20px">Como lemos os números: aposta pendente não é prejuízo, o valor fica "em jogo". O lucro é dividido só quando há saque de uma casa com lucro novo; prejuízo de conta encerrada é recuperado antes de qualquer comissão. Contas em dólar aparecem em R$ pela cotação US$ 1 = ${rs(S.usdRate)}.</p>`;
   rPend()}
 function vExtrato(){const f=FIN[ME.id];$('#main').innerHTML=`<h1>Extrato</h1><p class="sub">Cada aporte, depósito, saque, custo e divisão de lucro do seu dinheiro, com data e hora.</p><div style="margin-top:14px">${finKPIs(f,false)}</div>${extratoTable(ME.id,false)}`}
 
@@ -956,31 +1082,34 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ME)tgWatc
 
 /* ================= DEMONSTRAÇÃO (?demo=admin|agent|client) ================= */
 function startDemo(){const t=today(),y=addDays(t,-1),d3=addDays(t,-3),d10=addDays(t,-10),ms=(d,h='12:00')=>Date.parse(d+'T'+h);
+  S.usdRate=5;S.houses=[{name:'1win',cur:'USD'},{name:'Thunderpick',cur:'USD'},{name:'Betgreen',cur:'BRL'}];S.book='1win';
   D.users=[{id:'raf',name:'Rafael',username:'rafael',role:'admin',active:true,agentIds:[]},{id:'far',name:'Farinha',username:'farinha',role:'admin',active:true,agentIds:[]},
     {id:'ag1',name:'João Agente',username:'joao',role:'agent',active:true,agentIds:[],phone:'81 99999-0001'},{id:'ag2',name:'Pedro Agente',username:'pedro',role:'agent',active:true,agentIds:[]},
-    {id:'c1',name:'Ana Souza',username:'ana',role:'client',active:true,agentIds:['ag1'],phone:'81 98888-0001',tg:{chat:111,name:'Ana'},prefs:{}},
-    {id:'c2',name:'Bruno Lima',username:'bruno',role:'client',active:true,agentIds:['ag1','ag2'],phone:'81 98888-0002'},
-    {id:'c3',name:'Carla Dias',username:'carla',role:'client',active:true,agentIds:['ag2'],phone:'81 98888-0003'}];
-  D.accounts=[{id:'a1',clientId:'c1',agentIds:['ag1'],house:'Bet365',status:'ativa',createdAt:ms(d10)},{id:'a2',clientId:'c1',agentIds:['ag1'],house:'Betano',status:'ativa',createdAt:ms(d10)},
-    {id:'a3',clientId:'c2',agentIds:['ag1','ag2'],house:'Bet365',status:'ativa',createdAt:ms(d10)},{id:'a4',clientId:'c3',agentIds:['ag2'],house:'Bet365',status:'ativa',limited:true,createdAt:ms(d10)},
-    {id:'a5',clientId:'c3',agentIds:['ag2'],house:'Superbet',status:'encerrada',closeWhy:'Bloqueada',closedAt:ms(d3,'18:00'),createdAt:ms(d10)}];
-  D.accpriv=[{id:'a1',clientId:'c1',agentIds:['ag1'],owner:'Maria F.',phoneId:'p1',chipId:'k1'},{id:'a2',clientId:'c1',agentIds:['ag1'],owner:'José P.',phoneId:'p2',chipId:'k2'},{id:'a3',clientId:'c2',agentIds:['ag1','ag2'],owner:'Luiza M.',phoneId:'p1'},{id:'a4',clientId:'c3',agentIds:['ag2'],owner:'Rui T.'},{id:'a5',clientId:'c3',agentIds:['ag2'],owner:'Rui T.'}];
+    {id:'c1',name:'Ana Souza',username:'ana',role:'client',active:true,agentIds:['ag1'],phone:'81 98888-0001',unitUSD:10,unitBRL:50,tg:{chat:111,name:'Ana'},prefs:{}},
+    {id:'c2',name:'Bruno Lima',username:'bruno',role:'client',active:true,agentIds:['ag1','ag2'],phone:'81 98888-0002',unitUSD:20,unitBRL:100},
+    {id:'c3',name:'Carla Dias',username:'carla',role:'client',active:true,agentIds:['ag2'],phone:'81 98888-0003',unitUSD:10,unitBRL:50}];
+  const AC=(id,house,cur,cids,o={})=>({id,house,cur,clientIds:cids,clientId:cids[0],agentIds:[...new Set(cids.flatMap(c=>U(c).agentIds))],status:'ativa',createdAt:ms(d10),...o});
+  D.accounts=[AC('a1','1win','USD',['c1','c2'],{nick:'Maria'}),AC('a2','Thunderpick','USD',['c1']),AC('a3','Betgreen','BRL',['c2','c3']),AC('a4','1win','USD',['c3'],{nick:'Rui',status:'encerrada',closeWhy:'Bloqueada',closedAt:ms(d3,'18:00')})];
+  D.accpriv=[{id:'a1',clientIds:['c1','c2'],agentIds:['ag1','ag2'],owner:'Maria F.',phoneId:'p1',chipId:'k1'},{id:'a2',clientIds:['c1'],agentIds:['ag1'],owner:'José P.',phoneId:'p2'},{id:'a3',clientIds:['c2','c3'],agentIds:['ag1','ag2'],owner:'Luiza M.'},{id:'a4',clientIds:['c3'],agentIds:['ag2'],owner:'Rui T.'}];
   D.phones=[{id:'p1',agentId:'ag1',nick:'Cel 01',model:'Moto G24',status:'Em uso'},{id:'p2',agentId:'ag1',nick:'Cel 02',model:'Galaxy A15',status:'Em uso'}];
-  D.chips=[{id:'k1',agentId:'ag1',number:'81 97777-0001',carrier:'Vivo',phoneId:'p1',status:'Em uso'},{id:'k2',agentId:'ag1',number:'81 97777-0002',carrier:'Claro',phoneId:'p2',status:'Em uso'}];
-  const L=(id,c,type,amount,date,accountId='',extra={})=>({id,clientId:c,agentIds:U(c).agentIds,type,amount,date,time:'10:00',accountId,by:'ag1',createdAt:ms(date),...extra});
-  D.ledger=[L('l1','c1','aporte',5000,d10),L('l2','c1','deposito',3000,d10,'a1'),L('l3','c1','deposito',1500,d10,'a2'),L('l4','c1','custo',120,d10,'',{costKind:'Chip'}),
-    L('l5','c2','aporte',3000,d10),L('l6','c2','deposito',3000,d10,'a3'),L('l7','c3','aporte',4000,d10),L('l8','c3','deposito',2000,d10,'a4'),L('l9','c3','deposito',2000,d10,'a5'),L('l10','c3','saque',800,d3,'a5'),
-    L('l11','c1','saque',400,y,'a1',{time:'20:00'})];
-  const B=(id,o)=>({id,sport:'CS2',book:'Bet365',event:'',player:'',opp:'',market:'Kills',sub:'Player duels',line:0,maps:'Mapa 1',units:1,kind:'simple',status:'on',by:'raf',log:[],...o});
-  D.bets=[B('b1',{raw:'frozen > broky mapa 1',date:d3,time:'15:00',odds:1.85,result:'win',createdAt:ms(d3,'14:20'),settledAt:ms(d3,'16:10'),event:'MOUZ x FaZe'}),
-    B('b2',{raw:'Luchov over 2,5 chutes',sport:'Futebol',market:'Chutes',sub:'Over chutes',line:2.5,maps:'',date:y,time:'16:00',odds:1.9,result:'loss',createdAt:ms(y,'15:00'),settledAt:ms(y,'18:00'),event:'Besiktas x Levski'}),
-    B('b3',{raw:'m0NESY +3.5 x donk mapa 2',date:t,time:'17:00',odds:1.8,result:'pending',createdAt:Date.now()-3600e3,event:'G2 x Spirit'}),
-    B('b4',{raw:'Champions + Major',kind:'system',sysK:3,sysN:7,odds:'',date:t,time:'13:00',result:'pending',createdAt:Date.now()-7200e3,book:'Bet365'})];
-  const A=(b,c,acc,stake,odds,o={})=>({id:b+'_'+c,betId:b,clientId:c,agentIds:U(c).agentIds,accountId:acc,house:ACC(acc)?.house||'Bet365',kind:o.kind||'simple',units:1,stake,odds,line:0,result:o.result||'pending',status:'on',createdAt:o.createdAt||Date.now(),...o});
-  D.allocs=[A('b1','c1','a1',75,1.85,{result:'win',settledAt:ms(d3,'16:10'),createdAt:ms(d3,'14:20')}),A('b1','c2','a3',45,1.83,{result:'win',settledAt:ms(d3,'16:10'),createdAt:ms(d3,'14:20')}),A('b1','c3','a5',60,1.85,{result:'loss',ovr:true,settledAt:ms(d3,'16:10'),createdAt:ms(d3,'14:20')}),
-    A('b2','c1','a1',75,1.9,{result:'loss',settledAt:ms(y,'18:00'),createdAt:ms(y,'15:00')}),A('b2','c2','a3',45,1.9,{result:'loss',settledAt:ms(y,'18:00'),createdAt:ms(y,'15:00')}),
-    A('b3','c1','a1',72,1.8),A('b3','c2','a3',44,1.78),A('b4','c1','a1',330,'',{kind:'system'}),A('b4','c2','a3',200,'',{kind:'system'})];
-  D.allocs.find(a=>a.id==='b1_c3').ovr=true;D.allocs.find(a=>a.id==='b1_c3').result='loss';
+  D.chips=[{id:'k1',agentId:'ag1',number:'81 97777-0001',carrier:'Vivo',phoneId:'p1',status:'Em uso'}];
+  let n=0;const L=(o)=>{const a=o.accountId?ACC(o.accountId):null;return{id:'l'+(++n),time:'10:00',by:'ag1',createdAt:ms(o.date),agentIds:a?a.agentIds:U(o.clientId).agentIds,...(a?{clientIds:a.clientIds,cur:a.cur}:{}),...o}};
+  D.ledger=[L({type:'aporte',clientId:'c1',amount:5000,date:d10}),L({type:'aporte',clientId:'c2',amount:6000,date:d10}),L({type:'aporte',clientId:'c3',amount:3000,date:d10}),
+    L({type:'deposito',clientId:'c1',accountId:'a1',amount:300,brl:1560,date:d10}),L({type:'deposito',clientId:'c2',accountId:'a1',amount:600,brl:3120,date:d10}),
+    L({type:'deposito',clientId:'c1',accountId:'a2',amount:200,brl:1040,date:d10}),L({type:'deposito',clientId:'c2',accountId:'a3',amount:2000,brl:2000,date:d10}),L({type:'deposito',clientId:'c3',accountId:'a3',amount:1000,brl:1000,date:d10}),
+    L({type:'deposito',clientId:'c3',accountId:'a4',amount:300,brl:1560,date:d10}),L({type:'saque',clientId:'c3',accountId:'a4',amount:100,brl:510,group:'g0',date:d3,time:'17:00'}),
+    L({type:'perda',clientId:'c3',accountId:'a4',amount:1040,date:d3,time:'23:59',note:'Encerramento: Bloqueada'}),L({type:'custo',clientId:'c1',amount:60,date:d10,costKind:'Chip'})];
+  const leg=(o)=>({date:t,time:'',sport:'CS2',ta:'',tb:'',market:'Kills',sub:'Player duels',player:'',opp:'',line:'',odds:1.85,maps:'',result:'pending',...o});
+  const B=(id,o)=>({id,status:'on',by:'raf',log:[],book:'1win',cur:'USD',kind:'simple',result:'pending',createdAt:ms(o.legs[0].date,'09:00'),...o});
+  D.bets=[B('b1',{legs:[leg({date:d3,time:'15:00',ta:'MOUZ',tb:'FaZe',player:'frozen',opp:'broky',line:0,maps:'Mapa 1',result:'win',name:'frozen > broky mapa 1'})],result:'win',settledAt:ms(d3,'16:10')}),
+    B('b2',{book:'Betgreen',cur:'BRL',legs:[leg({date:y,time:'16:00',sport:'Futebol',ta:'Besiktas',tb:'Levski',market:'Chutes',sub:'Handicap chutes',player:'Besiktas',opp:'Levski',line:-7.5,odds:1.9,result:'loss',name:'Besiktas -7,5 chutes x Levski'})],result:'loss',settledAt:ms(y,'18:00')}),
+    B('b3',{legs:[leg({time:'17:00',ta:'G2',tb:'Spirit',player:'m0NESY',opp:'donk',line:3.5,odds:1.8,maps:'Mapa 2',name:'m0NESY +3,5 x donk mapa 2'})]}),
+    B('b4',{kind:'system',sysK:2,legs:[leg({time:'13:00',sport:'Futebol',ta:'Liverpool',tb:'Sunderland',market:'Chutes',sub:'Handicap chutes',player:'Liverpool',opp:'Sunderland',line:-7.5,odds:1.85,result:'win',name:'Liverpool -7,5 chutes x Sunderland'}),
+      leg({time:'16:00',ta:'Navi',tb:'Liquid',player:'b1t',sub:'Over kills',line:15.5,odds:1.9,maps:'Mapa 1',name:'b1t over 15,5 kills mapa 1'}),leg({time:'20:00',sport:'Futebol',ta:'Milan',tb:'Inter',market:'Faltas',sub:'Under faltas time',player:'Milan',line:12.5,odds:1.75,name:'Milan under 12,5 faltas'})]}),
+    B('b5',{kind:'multiple',legs:[leg({time:'18:00',ta:'Vitality',tb:'NIP',player:'ZywOo',opp:'r1nkle',line:-2.5,odds:1.8,maps:'Mapa 1',name:'ZywOo -2,5 x r1nkle mapa 1'}),leg({time:'19:30',sport:'Futebol',ta:'Real Madrid',tb:'Getafe',market:'Faltas',sub:'Over faltas time',player:'Getafe',line:11.5,odds:1.7,name:'Getafe over 11,5 faltas'})]})];
+  for(const b of D.bets)b.odds=b.kind==='simple'?b.legs[0].odds:Math.round(b.legs.reduce((p,l)=>p*l.odds,1)*100)/100;
+  const A=(b,acc,stake,o={})=>{const a=ACC(acc),bt=D.bets.find(x=>x.id===b);return{id:b+'_'+acc,betId:b,accountId:acc,clientIds:a.clientIds,agentIds:a.agentIds,house:a.house,cur:a.cur,kind:bt.kind,stake,odds:bt.odds,result:bt.kind==='simple'?bt.result:'pending',status:'on',createdAt:bt.createdAt,settledAt:bt.settledAt,...o}};
+  D.allocs=[A('b1','a1',30),A('b1','a2',10),A('b2','a3',150),A('b3','a1',30,{odds:1.78}),A('b3','a2',10),A('b4','a1',60),A('b5','a1',15),A('b5','a2',5)];
   const who=QS.get('demo')||'admin';const pick={admin:'raf',agent:'ag1',client:'c1'}[who]||who;ME=D.users.find(u=>u.id===pick)||D.users[0];
   S.worker='';S.bot='mesa_demo_bot';
   $('#demobar').hidden=false;$('#demobar').innerHTML=`Demonstração — nada é salvo. Ver como: <select id="dsw">${opt(D.users.map(u=>[u.id,u.name+' ('+ROLE[u.role]+')']),ME.id)}</select>`;
