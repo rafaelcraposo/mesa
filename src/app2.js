@@ -181,7 +181,7 @@ function rPend(){const el=$('#plist');if(!el)return;
        ${isA()?`<div class="rbs">${rbtns(b.id,0)}</div>`:''}</div>`;continue}
     h+=`<div class="pc multi click" data-bet="${b.id}"><div class="pt">${b.kind==='system'?'SIS':'MÚLT'}</div><div class="pm"><b>${esc(betTitle(b))}${b.kind==='multiple'?' · odd '+odd(b.odds):''}</b><span>${meta}</span></div>
      <div class="legs">${legs.map(l=>`<div class="leg"><span class="lt">${esc(l.time||'--:--')}${l.date!==d?' '+dBR(l.date):''}</span><span class="ln"><b>${esc(legLabel(l))}</b> <span class="hint">@${odd(l.odds)} · ${esc(l.ta)} x ${esc(l.tb)}</span></span>
-       ${l.result&&l.result!=='pending'?`<button class="tag t-${l.result}" data-unset="${b.id}" data-li="${idx(l)}" ${isA()?'title="Desfazer resultado"':'disabled'} style="border:0;cursor:${isA()?'pointer':'default'}">${RES[l.result]}</button>`:isA()?`<span class="rbs">${rbtns(b.id,idx(l))}</span>`:'<span class="tag t-pending">Pendente</span>'}</div>`).join('')}</div></div>`}
+       ${l.result&&l.result!=='pending'?(isA()?`<button class="tag t-${l.result}" data-unset="${b.id}" data-li="${idx(l)}" title="Desfazer resultado" style="border:0;cursor:pointer">${RES[l.result]}</button>`:`<span class="tag t-${l.result}">${RES[l.result]}</span>`):isA()?`<span class="rbs">${rbtns(b.id,idx(l))}</span>`:'<span class="tag t-pending">Pendente</span>'}</div>`).join('')}</div></div>`}
   el.innerHTML=h}
 document.addEventListener('click',e=>{const r=e.target.closest('[data-r]');if(r&&isA()){e.stopPropagation();setLeg(r.dataset.id,+r.dataset.li,r.dataset.r);return}
   const u=e.target.closest('[data-unset]');if(u&&isA()){e.stopPropagation();setLeg(u.dataset.unset,+u.dataset.li,'pending');return}

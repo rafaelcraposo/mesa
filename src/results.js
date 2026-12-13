@@ -26,7 +26,10 @@ function perRange(){const t=today();const p=RF.per;
   if(p==='m')return[t.slice(0,8)+'01',t];if(p==='lm'){const d=new Date(t.slice(0,8)+'01T12:00');d.setMonth(d.getMonth()-1);const ym=d.toISOString().slice(0,7);return[ym+'-01',ym+'-31']}
   if(p==='y')return[t.slice(0,5)+'01-01',t];if(p==='ly'){const y=+t.slice(0,4)-1;return[y+'-01-01',y+'-12-31']}
   if(p==='today')return[t,t];if(p==='yday'){const y=addDays(t,-1);return[y,y]}return[addDays(t,-(+p)+1),t]}
-function rPerOpts(){const cur=today().slice(0,7);const ms=[...new Set(visBets().map(b=>betDay(b).slice(0,7)).filter(x=>/^\d{4}-\d\d$/.test(x)&&x<cur))].sort().reverse();
+/* todos os meses do primeiro com aposta até o atual, sem buracos */
+function allMonths(){const cur=today().slice(0,7);const ds=visBets().map(b=>betDay(b).slice(0,7)).filter(x=>/^\d{4}-\d\d$/.test(x)&&x<=cur).sort();let m=ds[0]||cur;const out=[];
+  while(m<=cur&&out.length<240){out.push(m);const d=new Date(m+'-15T12:00');d.setMonth(d.getMonth()+1);m=d.toISOString().slice(0,7)}return out}
+function rPerOpts(){const cur=today().slice(0,7);const ms=allMonths().filter(x=>x<cur).reverse();
   return[['m','Este mês'],['lm','Mês passado'],['7','Últimos 7 dias'],['30','Últimos 30 dias'],['90','Últimos 90 dias'],['y','Este ano'],['ly','Ano passado'],['all','Todo o período'],['today','Hoje'],['yday','Ontem'],...ms.map(x=>['M:'+x,mName(x)]),['custom','Escolher datas…']]}
 /* apostas que passam nos filtros (menos período), já com o valor calculado */
 function rBase(){const cid=rCid(),q=nz(RF.q);
@@ -76,10 +79,10 @@ function rRes(){const mode=RF.mode,all=rBase(),[from,to]=perRange();const L=all.
   if(dk.length>1){let acc=0;const pts=dk.map(d=>{acc+=days[d].reduce((s,x)=>s+vv(x.v,mode),0);return[d,acc]});h+=`<div class="sec"><h2>Evolução</h2><span class="sub">${mode==='u'?'unidades':'R$'} acumulados</span></div>${evoChart(pts,mode)}`}
   /* calendário e dias */
   const months=[...new Set(L.map(x=>x.d.slice(0,7)))].sort();
-  const calM=RF.cal&&months.includes(RF.cal)?RF.cal:(months[months.length-1]||to.slice(0,7));
+  const AM=allMonths();const calM=RF.per.startsWith('M:')?RF.per.slice(2):RF.per==='m'?today().slice(0,7):(RF.cal&&months.includes(RF.cal)?RF.cal:(months[months.length-1]||to.slice(0,7)));
   h+=`<div class="sec"><h2>Dia a dia</h2><div class="seg" id="rview"><button data-v="cal" class="${RF.view==='cal'?'on':''}">Calendário</button><button data-v="list" class="${RF.view==='list'?'on':''}">Lista</button></div></div>`;
-  if(RF.view==='cal'){const i=months.indexOf(calM);
-    h+=`<div class="calh"><button class="btn sm ghost" id="calp" aria-label="Mês anterior" ${i>0?'':'style="visibility:hidden"'}>‹</button><b>${mName(calM)}</b><button class="btn sm ghost" id="caln" aria-label="Próximo mês" ${i>=0&&i<months.length-1?'':'style="visibility:hidden"'}>›</button></div>${calGrid(calM,days,mode)}`}
+  if(RF.view==='cal'){const i=AM.indexOf(calM);
+    h+=`<div class="calh"><button class="btn sm ghost" id="calp" aria-label="Mês anterior" ${i>0?'':'style="visibility:hidden"'}>‹ ${i>0?esc(MESES[+AM[i-1].slice(5)-1].slice(0,3)):''}</button><b>${mName(calM)}</b><button class="btn sm ghost" id="caln" aria-label="Próximo mês" ${i>=0&&i<AM.length-1?'':'style="visibility:hidden"'}>${i>=0&&i<AM.length-1?esc(MESES[+AM[i+1].slice(5)-1].slice(0,3)):''} ›</button></div>${calGrid(calM,days,mode)}`}
   else h+=dayList(dk.slice().reverse(),days,mode);
   /* mês a mês */
   if(months.length>1){const byM={};for(const x of L)(byM[x.d.slice(0,7)]=byM[x.d.slice(0,7)]||[]).push(x);
@@ -101,11 +104,13 @@ function rRes(){const mode=RF.mode,all=rBase(),[from,to]=perRange();const L=all.
   box.innerHTML=h;
   $('#rshow').onclick=()=>{RF.open=RF.open?'':'1';rRes()};
   $('#rview').onclick=e=>{const b=e.target.closest('[data-v]');if(b){RF.view=b.dataset.v;rRes()}};
-  $('#calp')?.addEventListener('click',()=>{RF.cal=months[months.indexOf(calM)-1];rRes()});$('#caln')?.addEventListener('click',()=>{RF.cal=months[months.indexOf(calM)+1];rRes()});
+  /* trocar de mês no calendário troca o período da página inteira para aquele mês */
+  const goM=m=>{RF.per=m===today().slice(0,7)?'m':'M:'+m;RF.cal='';vResultados()};
+  $('#calp')?.addEventListener('click',()=>goM(AM[AM.indexOf(calM)-1]));$('#caln')?.addEventListener('click',()=>goM(AM[AM.indexOf(calM)+1]));
   $('#rdim').onchange=e=>{RF.dim=e.target.value;rRes()};
   $$('[data-rks]').forEach(b=>b.onclick=()=>{RKS=b.dataset.rks;rRes()});
   $$('[data-day]').forEach(el=>el.onclick=()=>dayModal(el.dataset.day,days[el.dataset.day]||[],mode));
-  $$('[data-month]').forEach(el=>el.onclick=()=>{RF.view='cal';RF.cal=el.dataset.month;rRes();$('#rview').scrollIntoView({behavior:'smooth'})})}
+  $$('[data-month]').forEach(el=>el.onclick=()=>{RF.view='cal';RF.per=el.dataset.month===today().slice(0,7)?'m':'M:'+el.dataset.month;vResultados();$('#rview')?.scrollIntoView({behavior:'smooth'})})}
 const bar=(v,max)=>`<div class="rbar"><i class="${v<0?'neg':''}" style="width:${Math.min(100,Math.abs(v)/max*100).toFixed(1)}%"></i></div>`;
 function evoChart(pts,mode){const W=640,H=180,P=8;const ys=pts.map(p=>p[1]),mn=Math.min(0,...ys),mx=Math.max(0,...ys),rg=mx-mn||1;
   const X=i=>P+i*(W-2*P)/Math.max(1,pts.length-1),Y=v=>H-P-(v-mn)/rg*(H-2*P);

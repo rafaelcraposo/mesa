@@ -164,7 +164,7 @@ const VIEWS={admin:[['apostas','Apostas'],['hist','Resultados'],['clientes','Cli
   agent:[['apostas','Apostas'],['hist','Resultados'],['clientes','Clientes'],['contas','Contas'],['aparelhos','Celulares'],['comissoes','Comissões'],['notif','Notificações']],
   client:[['hist','Resultados'],['apostas','Apostas'],['extrato','Extrato'],['notif','Notificações']]};
 const route=()=>{const h=location.hash.slice(1).split('/');const v=VIEWS[ME.role];return{v:v.some(x=>x[0]===h[0])||h[0]==='cliente'?h[0]:v[0][0],arg:h[1]}};
-addEventListener('hashchange',()=>{if(ME){render();scrollTo(0,0)}});
+addEventListener('hashchange',()=>{if(ME){closeModal();$('#msheet')?.classList.remove('open');render();scrollTo(0,0)}});
 let renderT=null;
 function render(){if(!ME)return;const r=route();const pend=visBets().filter(b=>b.result==='pending'&&b.status!=='canceled').length;
   $('#nav').innerHTML=VIEWS[ME.role].map(([k,n])=>`<a href="#${k}" class="${r.v===k||(r.v==='cliente'&&k==='clientes')?'act':''}">${n}${k==='apostas'&&pend?` <b>${pend}</b>`:''}</a>`).join('');
