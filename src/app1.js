@@ -39,11 +39,15 @@ function toast(m,u){$('#tmsg').textContent=m;undoFn=u||null;$('#tundo').hidden=!
 $('#tundo').onclick=()=>{const f=undoFn;undoFn=null;$('#toast').classList.remove('show');if(f)f()};
 function openModal(html){$('#mbody').innerHTML=html;$('#modal').classList.add('open');const f=$('#mbody').querySelector('input:not([type=checkbox]),select,textarea');if(f&&innerWidth>700)f.focus()}
 /* pergunta dentro do site (substitui as caixas do navegador, ruins no celular) */
+/* confirmação por cima do que estiver aberto (não fecha o formulário de baixo) */
 function ask({title,msg='',input=false,placeholder='',ok='Confirmar',danger=false,need=''}){return new Promise(res=>{
-  openModal(`<div class="mh"><h2>${esc(title)}</h2><button class="btn ghost" data-close>Fechar</button></div>${msg?`<p>${msg}</p>`:''}<form id="askf">${input||need?`<input id="aski" placeholder="${esc(placeholder)}" autocomplete="off" ${need?'autocapitalize="characters"':''}>`:''}<div class="row" style="margin-top:12px"><button class="btn ${danger?'dng':'pri'}">${esc(ok)}</button><button type="button" class="btn ghost" data-close>Voltar</button></div><p class="hint" id="askh"></p></form>`);
-  const mb=$('#mbody');let done=false;const fin=v=>{if(done)return;done=true;res(v)};
-  const ob=new MutationObserver(()=>{if(!$('#askf')){ob.disconnect();fin(null)}});ob.observe(mb,{childList:true});
-  $('#askf').onsubmit=e=>{e.preventDefault();const v=$('#aski')?.value.trim()??'';if(need&&v.toUpperCase()!==need){$('#askh').textContent=`Digite ${need} para confirmar.`;return}if(input&&!v){$('#askh').textContent='Escreva o motivo.';return}ob.disconnect();fin(input?v:true);closeModal()}})}
+  let ov=$('#askov');if(!ov){ov=document.createElement('div');ov.id='askov';ov.className='modal ask';ov.innerHTML='<div class="card" id="askb"></div>';document.body.appendChild(ov)}
+  const box=$('#askb');let done=false;const fin=v=>{if(done)return;done=true;ov.classList.remove('open');box.innerHTML='';removeEventListener('keydown',esc_);res(v)};
+  const esc_=e=>{if(e.key==='Escape'){e.stopImmediatePropagation();fin(null)}};addEventListener('keydown',esc_,true);
+  box.innerHTML=`<div class="mh"><h2>${esc(title)}</h2></div>${msg?`<p>${msg}</p>`:''}<form id="askf">${input||need?`<input id="aski" placeholder="${esc(placeholder)}" autocomplete="off" ${need?'autocapitalize="characters"':''}>`:''}<div class="row" style="margin-top:12px"><button class="btn ${danger?'dng':'pri'}">${esc(ok)}</button><button type="button" class="btn ghost" id="askno">Voltar</button></div><p class="hint" id="askh"></p></form>`;
+  ov.classList.add('open');$('#aski')?.focus();
+  ov.onclick=e=>{if(e.target===ov)fin(null)};$('#askno').onclick=()=>fin(null);
+  $('#askf').onsubmit=e=>{e.preventDefault();const v=$('#aski')?.value.trim()??'';if(need&&v.toUpperCase()!==need){$('#askh').textContent=`Digite ${need} para confirmar.`;return}if(input&&!v){$('#askh').textContent='Escreva o motivo.';return}fin(input?v:true)}})}
 function closeModal(){$('#modal').classList.remove('open');$('#mbody').innerHTML=''}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))closeModal()});
 addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
@@ -130,9 +134,9 @@ function listen(){stopListen();listenGen++;const parts={};const q=fb.query,c=n=>
     const m=new Map();for(const k in parts[col])for(const x of parts[col][k])m.set(x.id,x);D[col]=[...m.values()];
     for(const x of D[col])if(x.at&&x.at.toMillis)x.at=x.at.toMillis();afterData()},e=>{console.warn(col,key,e);/* tenta de novo: logo após criar o acesso o banco pode recusar por alguns segundos */const gen=listenGen;if(relistenN<6)setTimeout(()=>{if(gen===listenGen&&ME){relistenN++;listen()}},4000)}));
   unsubs.push(fb.onSnapshot(fb.doc(FS,'meta','settings'),s=>{if(s.exists())S={...S,...s.data()};afterData()},()=>{}));
-  if(isA()){for(const n of ['users','bets','allocs','accounts','accpriv','ledger','phones','chips'])L(n,'all',c(n))}
+  if(isA()){for(const n of ['users','bets','allocs','accounts','accpriv','ledger','phones'])L(n,'all',c(n))}
   else if(isG()){L('users','staff',q(c('users'),w('role','in',['admin','agent'])));L('users','mine',q(c('users'),w('agentIds','array-contains',ME.id)));L('bets','all',c('bets'));
-    for(const n of ['allocs','accounts','accpriv','ledger'])L(n,'mine',q(c(n),w('agentIds','array-contains',ME.id)));L('phones','all',c('phones'));L('chips','all',c('chips'))}
+    for(const n of ['allocs','accounts','accpriv','ledger'])L(n,'mine',q(c(n),w('agentIds','array-contains',ME.id)));L('phones','mine',q(c('phones'),w('agentId','==',ME.id)))}
   else{L('users','staff',q(c('users'),w('role','in',['admin','agent'])));L('bets','all',c('bets'));
     for(const n of ['allocs','accounts'])L(n,'mine',q(c(n),w('clientIds','array-contains',ME.id)));
     L('ledger','mine',q(c('ledger'),w('clientId','==',ME.id)));L('ledger','acc',q(c('ledger'),w('clientIds','array-contains',ME.id)))}
@@ -149,8 +153,8 @@ const ICO={apostas:sv('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r=
  aparelhos:sv('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/>'),notif:sv('<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'),
  inicio:sv('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>'),extrato:sv('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),mais:sv('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>')};
 document.addEventListener('click',e=>{const m=$('#msheet');if(m&&m.classList.contains('open')&&!e.target.closest('#msheet,#bmore'))m.classList.remove('open')});
-const VIEWS={admin:[['apostas','Apostas'],['hist','Histórico'],['clientes','Clientes'],['contas','Contas'],['comissoes','Comissões'],['equipe','Equipe'],['ajustes','Ajustes']],
-  agent:[['apostas','Apostas'],['hist','Histórico'],['clientes','Clientes'],['contas','Contas'],['aparelhos','Aparelhos'],['comissoes','Comissões'],['notif','Notificações']],
+const VIEWS={admin:[['apostas','Apostas'],['hist','Histórico'],['clientes','Clientes'],['contas','Contas'],['aparelhos','Celulares'],['comissoes','Comissões'],['equipe','Equipe'],['ajustes','Ajustes']],
+  agent:[['apostas','Apostas'],['hist','Histórico'],['clientes','Clientes'],['contas','Contas'],['aparelhos','Celulares'],['comissoes','Comissões'],['notif','Notificações']],
   client:[['inicio','Início'],['apostas','Apostas'],['hist','Histórico'],['extrato','Extrato'],['notif','Notificações']]};
 const route=()=>{const h=location.hash.slice(1).split('/');const v=VIEWS[ME.role];return{v:v.some(x=>x[0]===h[0])||h[0]==='cliente'?h[0]:v[0][0],arg:h[1]}};
 addEventListener('hashchange',()=>{if(ME){render();scrollTo(0,0)}});

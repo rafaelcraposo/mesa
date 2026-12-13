@@ -64,7 +64,7 @@ service cloud.firestore {
       allow delete: if admin();
     }
     match /phones/{id} {
-      allow read: if staff();
+      allow read: if admin() || (agent() && resource.data.agentId == uid());
       allow create: if admin() || (agent() && request.resource.data.agentId == uid());
       allow update, delete: if admin() || (agent() && resource.data.agentId == uid() && (request.resource == null || request.resource.data.agentId == uid()));
     }

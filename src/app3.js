@@ -26,10 +26,10 @@ function pickAcc(cid,fn){const accs=D.accounts.filter(a=>accClients(a).includes(
   openModal(`<div class="mh"><h2>Qual conta?</h2><button class="btn ghost" data-close>Fechar</button></div>${accs.map(a=>`<button class="btn" style="width:100%;margin-bottom:8px;justify-content:space-between" data-pk="${a.id}"><span>${esc(accName(a))}</span><span class="hint">${a.status==='encerrada'?'encerrada':mc(AF[a.id]?.saldo||0,accCur(a))}</span></button>`).join('')}`);
   $$('[data-pk]').forEach(b=>b.onclick=()=>{closeModal();fn(b.dataset.pk)})}
 function accTable(accs,showClient,cid){if(!accs.length)return'<div class="empty">Nenhuma conta.</div>';
-  return`<div class="scroll"><table class="rows"><thead><tr><th data-r="t">Conta</th><th data-r="nl">Clientes</th><th>Titular</th><th data-r="nl">Aparelho / chip</th><th data-r="nl">Status</th><th class="n" data-r="x">Depositado</th><th class="n" data-r="x">Sacado</th><th class="n">Resultado</th><th class="n">Em jogo</th><th class="n" data-r="a">Saldo livre</th></tr></thead><tbody>${
-   accs.sort((a,b)=>(a.status==='encerrada')-(b.status==='encerrada')||a.house.localeCompare(b.house)).map(a=>{const x=AF[a.id]||{},cur=accCur(a),p=PRIV(a.id),ph=D.phones.find(z=>z.id===p.phoneId),ch=D.chips.find(z=>z.id===p.chipId);
+  return`<div class="scroll"><table class="rows"><thead><tr><th data-r="t">Conta</th><th data-r="nl">Clientes</th><th>Titular</th><th data-r="nl">Celular</th><th data-r="nl">Status</th><th class="n" data-r="x">Depositado</th><th class="n" data-r="x">Sacado</th><th class="n">Resultado</th><th class="n">Em jogo</th><th class="n" data-r="a">Saldo livre</th></tr></thead><tbody>${
+   accs.sort((a,b)=>(a.status==='encerrada')-(b.status==='encerrada')||a.house.localeCompare(b.house)).map(a=>{const x=AF[a.id]||{},cur=accCur(a),p=PRIV(a.id),phs=phIds(p).map(PH).filter(Boolean),miss=accMissing(a);
     const who=accClients(a).map(id=>uname(id)+(cid&&accClients(a).length>1&&id===cid?` (${Math.round((x.share?x.share(id):1)*100)}%)`:'')).join(', ');
-    return`<tr class="click" data-acc="${a.id}"><td><b>${esc(accName(a))}</b> <span class="hint">${SYM[cur]}</span></td><td>${esc(who)}</td><td>${esc(p.owner||'—')}</td><td>${esc([ph?.nick,ch?.number].filter(Boolean).join(' · ')||'—')}</td>
+    return`<tr class="click" data-acc="${a.id}"><td><b>${esc(accName(a))}</b> <span class="hint">${SYM[cur]}</span>${miss.length?' '+missTag(miss):''}</td><td>${esc(who)}</td><td>${esc(p.owner||'—')}</td><td>${phs.length?phs.map(z=>'📱 '+esc(z.name||'Celular')).join(', '):'—'}</td>
      <td>${a.status==='encerrada'?`<span class="tag t-void">encerrada${a.closeWhy?' · '+esc(a.closeWhy):''}</span>`:a.limited?'<span class="tag t-warn">limitada</span>':'<span class="tag t-ok">ativa</span>'}</td>
      <td class="n">${mc(x.dep,cur)}</td><td class="n">${mc(x.saq,cur)}</td><td class="n ${cls(x.res)}">${mcs(x.res,cur)}</td><td class="n">${mc(x.emJogo,cur)}</td><td class="n"><b>${a.status==='encerrada'?'—':mc(x.saldo,cur)}</b></td></tr>`}).join('')}</tbody></table></div>`}
 document.addEventListener('click',e=>{const r=e.target.closest('[data-acc]');if(r&&isStaff()){const a=ACC(r.dataset.acc);if(a)accModal(a.id)}});
@@ -58,14 +58,14 @@ function allocTableC(cid){const L=D.allocs.filter(a=>(a.clientIds||[a.clientId])
 
 /* ---- lançamentos do cliente (aporte, devolução, depósito, custo) e ajuste de conta ---- */
 function ledModal(cid,type,accId){const c=U(cid);const accs=D.accounts.filter(a=>accClients(a).includes(cid)&&(a.status!=='encerrada'||type==='ajuste'));
-  const myPh=D.phones.filter(p=>isA()||p.agentId===ME.id),myCh=D.chips.filter(p=>isA()||p.agentId===ME.id);
+  const myPh=myPhones();
   const TT={aporte:'Aporte do cliente',retirada:'Devolução ao cliente',deposito:'Depósito na casa',custo:'Custo',ajuste:'Ajuste de saldo da conta'};
   openModal(`<div class="mh"><div><h2>Novo lançamento</h2><p class="sub">${esc(c.name)}</p></div><button class="btn ghost" data-close>Fechar</button></div>
    <form id="lf" class="grid">${fld('Tipo',`<select name="type">${opt(Object.entries(TT),type)}</select>`)}
     ${fld('Conta',`<select name="acc">${opt(accs.map(a=>[a.id,accName(a)+' ('+SYM[accCur(a)]+')'+(a.status==='encerrada'?' · encerrada':'')]),accId||accs[0]?.id||'')}</select>`)}
     ${fld('<span id="amtl">Valor</span>',inp('amount','','num','required'))}${fld('<span id="brll">Quanto saiu do caixa em R$</span>',inp('brl','','num'))}
     ${fld('Data',inp('date',today(),'date'))}${fld('Hora',inp('time',nowHM(),'time'))}
-    ${fld('Tipo de custo',`<select name="costKind">${opt(COSTK,'Chip')}</select>`)}${fld('Aparelho / chip (opcional)',`<select name="ref">${opt([['',' —'],...myPh.map(p=>['p:'+p.id,'Aparelho '+(p.nick||p.model)]),...myCh.map(p=>['c:'+p.id,'Chip '+p.number])],'')}</select>`)}
+    ${fld('Tipo de custo',`<select name="costKind">${opt(COSTK,'Chip')}</select>`)}${fld('Celular (opcional)',`<select name="ref">${opt([['',' —'],...myPh.map(p=>['p:'+p.id,phLabel(p)])],'')}</select>`)}
     ${fld('Observação',inp('note',''),1)}<p class="hint wide" id="lhelp"></p>
     <div class="row wide"><button class="btn pri">Salvar</button></div></form>`);
   const f=$('#lf'),A=()=>ACC(val(f,'acc'));
@@ -83,7 +83,7 @@ function ledModal(cid,type,accId){const c=U(cid);const accs=D.accounts.filter(a=
     const ref=val(f,'ref');const v={clientId:cid,agentIds:a?(a.agentIds||[]):(c.agentIds||[]),type:t,amount:amt,date:val(f,'date')||today(),time:val(f,'time'),note:val(f,'note'),by:ME.id,createdAt:Date.now()};
     if(a){v.accountId=a.id;v.clientIds=accClients(a);v.cur=cur}
     if(t==='deposito')v.brl=cur==='USD'?(num(val(f,'brl'))||R2(amt*num(S.usdRate))):amt;
-    if(t==='custo'){v.costKind=val(f,'costKind');v.phoneId=ref.startsWith('p:')?ref.slice(2):'';v.chipId=ref.startsWith('c:')?ref.slice(2):''}
+    if(t==='custo'){v.costKind=val(f,'costKind');v.phoneId=ref.startsWith('p:')?ref.slice(2):''}
     if(await save([{op:'set',c:'ledger',id:nid('l'),v}],TT[t]+' registrado')){closeModal();
       if(t!=='ajuste'&&wants(c,'extrato'))notify([{chat:c.tg.chat,text:`💰 ${TT[t]}: ${a?mc(amt,cur):rs(amt)}${t==='deposito'&&cur==='USD'?` (${rs(v.brl)})`:''}${a?'\nConta: '+a.house:''}${v.note?'\n'+v.note:''}\nRegistrado por ${ME.name}`}])}}}
 
@@ -112,25 +112,32 @@ function saqueModal(accId){const a=ACC(accId),af=AF[accId],cur=accCur(a),ids=acc
 /* ---- contas ---- */
 function accModal(id,preClients){const a=id?ACC(id):null,p=id?PRIV(id):{};const myClients=clients();const sel=new Set(a?accClients(a):(preClients||[]));
   const x=a?AF[a.id]:null,cur=a?accCur(a):null;
-  const phs=D.phones.filter(z=>isA()||z.agentId===ME.id||(a?.agentIds||[]).includes(z.agentId)),chs=D.chips.filter(z=>isA()||z.agentId===ME.id||(a?.agentIds||[]).includes(z.agentId));
+  const phs=D.phones.filter(z=>(isA()||z.agentId===ME.id)&&(z.active!==false||phIds(p).includes(z.id)));const pick=new Set(phIds(p).filter(x=>PH(x)));const miss=a?accMissing(a):[];
   openModal(`<div class="mh"><div><h2>${a?'Conta '+esc(accName(a)):'Nova conta'}</h2>${a?`<p class="sub">${esc(accWho(a))} · moeda ${SYM[cur]} · unidade ${mc(accUnit({...a,cur},D),cur)}</p>`:''}</div><button class="btn ghost" data-close>Fechar</button></div>
+   ${a?`<div class="phbar">${pick.size?[...pick].map(x=>`<span class="phpill">📱 ${esc(phLabel(PH(x)))}${PH(x).active===false?' (inativo)':''}</span>`).join(''):'<span class="phpill none">📱 sem celular</span>'}</div>`:''}
+   ${miss.length?`<div class="alert bad">Falta preencher: ${esc(miss.join(', '))}</div>`:''}
    ${a&&x?`<div class="kp">${kpi('Saldo livre',mc(x.saldo,cur))}${kpi('Em jogo',mc(x.emJogo,cur))}${kpi('Resultado',mcs(x.res,cur),'',cls(x.res))}${kpi('Capital ainda dentro',mc(x.cap,cur))}</div>`:''}
    <form id="af" class="grid">${fld('Casa',`<select name="house">${opt(houses().map(h=>[h.name,h.name+' ('+SYM[h.cur]+')']),a?.house||S.book||'1win')}</select>`)}
-    ${fld('Apelido (ex.: conta 2)',inp('nick',a?.nick))}${fld('Titular da conta',inp('owner',p.owner))}${fld('Login na casa (sem senha)',inp('login',p.login))}
-    ${fld('Aparelho',`<select name="phoneId">${opt([['','—'],...phs.map(z=>[z.id,(z.nick||z.model)])],p.phoneId||'')}</select>`)}
-    ${fld('Chip',`<select name="chipId">${opt([['','—'],...chs.map(z=>[z.id,z.number+(z.carrier?' · '+z.carrier:'')])],p.chipId||'')}</select>`)}
+    ${fld('Apelido (ex.: conta 2)',inp('nick',a?.nick))}${fld('Nome da pessoa (titular)',inp('owner',p.owner))}
+    ${fld('CPF',inp('cpf',p.cpf,'text','inputmode="numeric" placeholder="000.000.000-00"'))}${fld('E-mail',inp('email',p.email,'email'))}${fld('Data de nascimento',inp('birth',p.birth,'date'))}
+    <div class="wide"><div class="hint" style="font-weight:700;margin-bottom:4px">Celular</div><div id="aph">${phs.map(z=>{const o=phAccs(z.id).filter(q=>q.id!==id&&q.status!=='encerrada');return`<label class="c"><input type="checkbox" data-ap="${z.id}" ${pick.has(z.id)?'checked':''}> ${esc(phLabel(z))}${z.active===false?' <span class="tag t-done">inativo</span>':''}${o.length?` <span class="hint">· ${o.length} outra${o.length>1?'s':''} conta${o.length>1?'s':''}</span>`:''}</label>`}).join('')||`<p class="hint">Nenhum celular cadastrado. Cadastre em Celulares e depois volte aqui (ou ligue a conta pelo próprio celular).</p>`}</div></div>
     <div class="wide"><div class="hint" style="font-weight:700">Clientes que usam esta conta</div>${[...new Set([...myClients.map(c=>c.id),...sel])].map(cid=>`<label class="c"><input type="checkbox" name="cl_${cid}" ${sel.has(cid)?'checked':''} ${!myClients.some(c=>c.id===cid)?'disabled':''}> ${esc(uname(cid))}</label>`).join('')||'<p class="hint">Nenhum cliente na sua carteira.</p>'}</div>
     <label class="c wide"><input type="checkbox" name="limited" ${a?.limited?'checked':''}> Conta limitada (continua aberta)</label>
     ${fld('Observações',inp('notes',p.notes),1)}
     <div class="row wide"><button class="btn pri">Salvar</button>${a?`${a.status!=='encerrada'?'<button type="button" class="btn sm" id="adep">Depositar</button><button type="button" class="btn sm" id="asaq">Sacar</button><button type="button" class="btn sm" id="aaj">Ajustar saldo</button><button type="button" class="btn dng" id="aclose">Encerrar conta</button>':'<button type="button" class="btn sm" id="asaq">Registrar saque</button>'+(isA()?'<button type="button" class="btn" id="areop">Reabrir conta</button>':'')}`:''}</div></form>
-   <p class="hint">O cliente vê a casa e o saldo das contas dele. Titular, login, aparelho e chip ficam visíveis só para agentes e administradores.</p>`);
+   <p class="hint">O cliente vê a casa e o saldo das contas dele. Titular, CPF, e-mail, nascimento e celular ficam visíveis só para agentes e administradores. Dá para salvar com campos vazios; a conta fica marcada em vermelho até completar.</p>`);
   const f=$('#af');
+  f.querySelector('[name=cpf]').addEventListener('input',e=>{e.target.value=fmtCPF(e.target.value)});
+  $('#aph').addEventListener('change',async e=>{const c=e.target.closest('[data-ap]');if(!c)return;
+    if(c.checked){if(pick.size&&!await ask({title:'Conta já está em outro celular',msg:`Esta conta já está no ${[...pick].map(x=>PH(x)?.name||'outro').join(', ')}. Ligar também ao ${PH(c.dataset.ap)?.name||'celular'}?`,ok:'Ligar também'})){c.checked=false;return}pick.add(c.dataset.ap)}else pick.delete(c.dataset.ap)});
   f.onsubmit=async e=>{e.preventDefault();const ids=[...new Set([...myClients.filter(c=>val(f,'cl_'+c.id)).map(c=>c.id),...[...sel].filter(cid=>!myClients.some(c=>c.id===cid))])];
     if(!ids.length){toast('Marque pelo menos um cliente');return}
     const ags=[...new Set(ids.flatMap(cid=>U(cid)?.agentIds||[]))];if(isG()&&!ags.includes(ME.id))ags.push(ME.id);
     const house=val(f,'house'),aid=id||nid('a');
     const pub={house,cur:curOf(house),nick:val(f,'nick'),limited:val(f,'limited'),clientIds:ids,clientId:ids[0],agentIds:ags};
-    const pr={clientIds:ids,clientId:ids[0],agentIds:ags,owner:val(f,'owner'),login:val(f,'login'),phoneId:val(f,'phoneId'),chipId:val(f,'chipId'),notes:val(f,'notes')};
+    const cpf=val(f,'cpf');if(cpf&&!cpfOk(cpf)&&!await ask({title:'CPF parece errado',msg:`O CPF ${cpf} não passou na conferência dos dígitos. Salvar assim mesmo?`,ok:'Salvar assim'}))return;
+    const phoneIds=[...pick];
+    const pr={clientIds:ids,clientId:ids[0],agentIds:ags,owner:val(f,'owner'),cpf,email:val(f,'email'),birth:val(f,'birth'),phoneIds,phoneId:phoneIds[0]||'',notes:val(f,'notes')};if(p.login)pr.login=p.login;
     const ops=[{op:a?'update':'set',c:'accounts',id:aid,v:a?pub:{...pub,status:'ativa',createdAt:Date.now(),by:ME.id}},{op:'set',c:'accpriv',id:aid,v:pr}];
     if(a&&JSON.stringify(accClients(a).slice().sort())!==JSON.stringify(ids.slice().sort())){for(const l of D.ledger.filter(l=>l.accountId===aid))ops.push({op:'update',c:'ledger',id:l.id,v:{clientIds:ids,agentIds:ags}});for(const x of D.allocs.filter(x=>x.accountId===aid))ops.push({op:'update',c:'allocs',id:x.id,v:{clientIds:ids,agentIds:ags}})}
     if(await save(ops,a?'Conta atualizada':'Conta criada'))closeModal()};
@@ -155,33 +162,92 @@ function closeAccModal(id){const a=ACC(id),x=AF[id],cur=accCur(a),ids=accClients
 let CF={st:'open',q:''};
 function vContas(){const all=D.accounts.filter(a=>isA()||(a.agentIds||[]).includes(ME.id));
   $('#main').innerHTML=`<div class="sec" style="margin-top:0"><h1>Contas</h1><button class="btn sm pri" id="nacc2">+ Nova conta</button></div><p class="sub">Contas nas casas${isG()?' dos seus clientes':''}. Toque numa conta para editar, depositar, sacar ou encerrar.</p>
-   <div class="filters" style="margin-top:14px;grid-template-columns:2fr 1fr"><input id="aq" placeholder="Buscar cliente, casa, titular…" value="${esc(CF.q)}"><select id="as">${opt([['open','Abertas'],['lim','Limitadas'],['closed','Encerradas'],['all','Todas']],CF.st)}</select></div><div id="asum"></div><div id="al"></div>`;
+   <div class="filters" style="margin-top:14px;grid-template-columns:2fr 1fr"><input id="aq" placeholder="Buscar cliente, casa, titular, celular…" value="${esc(CF.q)}"><select id="as">${opt([['open','Abertas'],['lim','Limitadas'],['closed','Encerradas'],['all','Todas']],CF.st)}</select></div><div id="asum"></div><div id="al"></div>`;
   $('#nacc2').onclick=()=>accModal(null,[]);
-  const draw=()=>{const q=nz(CF.q);const L=all.filter(a=>(CF.st==='all'||(CF.st==='open'&&a.status!=='encerrada')||(CF.st==='lim'&&a.limited&&a.status!=='encerrada')||(CF.st==='closed'&&a.status==='encerrada'))&&(!q||nz([accWho(a),a.house,a.nick,PRIV(a.id).owner].join(' ')).includes(q)));
+  const draw=()=>{const q=nz(CF.q);const L=all.filter(a=>(CF.st==='all'||(CF.st==='open'&&a.status!=='encerrada')||(CF.st==='lim'&&a.limited&&a.status!=='encerrada')||(CF.st==='closed'&&a.status==='encerrada'))&&(!q||nz([accWho(a),a.house,a.nick,PRIV(a.id).owner,PRIV(a.id).email,PRIV(a.id).cpf,...phIds(PRIV(a.id)).map(x=>PH(x)?.name)].join(' ')).includes(q)));
     const byH={};for(const a of L.filter(a=>a.status!=='encerrada')){const x=AF[a.id];if(!x)continue;const h=byH[a.house]=byH[a.house]||{n:0,s:0,j:0,cur:accCur(a)};h.n++;h.s+=x.saldo;h.j+=x.emJogo}
     $('#asum').innerHTML=Object.keys(byH).length?`<div class="kp">${Object.entries(byH).map(([h,v])=>kpi(esc(h),mc(v.s,v.cur),`${v.n} conta${v.n>1?'s':''} · ${mc(v.j,v.cur)} em jogo`)).join('')}</div>`:'';
     $('#al').innerHTML=accTable(L,true)};
   $('#aq').oninput=e=>{CF.q=e.target.value;draw()};$('#as').onchange=e=>{CF.st=e.target.value;draw()};draw()}
-/* ---- aparelhos e chips ---- */
-function vAparelhos(){const mine=x=>isA()||x.agentId===ME.id;const P=D.phones.filter(mine),C=D.chips.filter(mine);
-  const accOf=(k,id)=>D.accpriv.filter(p=>p[k]===id).map(p=>ACC(p.id)).filter(a=>a&&a.status!=='encerrada');
-  $('#main').innerHTML=`<h1>Aparelhos e chips</h1><p class="sub">Organize qual celular e qual chip está em cada conta.</p>
-   <div class="sec"><h2>Celulares</h2><button class="btn sm pri" id="np">+ Celular</button></div>
-   ${P.length?`<div class="scroll"><table class="rows"><thead><tr><th data-r="t">Apelido</th><th data-r="nl">Modelo</th><th data-r="a">Status</th><th>Chips</th><th>Contas abertas</th><th>Obs.</th></tr></thead><tbody>${P.map(p=>{const a=accOf('phoneId',p.id);return`<tr class="click" data-ph="${p.id}"><td><b>${esc(p.nick||'—')}</b></td><td>${esc(p.model)}</td><td><span class="tag ${p.status==='Em uso'?'t-ok':'t-void'}">${esc(p.status||'—')}</span></td><td>${C.filter(c=>c.phoneId===p.id).map(c=>esc(c.number)).join(', ')||'—'}</td><td>${a.map(x=>esc(accWho(x)+' · '+accName(x))).join('<br>')||'—'}</td><td class="hint">${esc(p.notes||'')}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nenhum celular cadastrado.</div>'}
-   <div class="sec"><h2>Chips</h2><button class="btn sm pri" id="nc">+ Chip</button></div>
-   ${C.length?`<div class="scroll"><table class="rows"><thead><tr><th data-r="t">Número</th><th data-r="nl">Operadora</th><th>Celular</th><th data-r="a">Status</th><th>Contas abertas</th><th>Obs.</th></tr></thead><tbody>${C.map(c=>{const a=accOf('chipId',c.id);return`<tr class="click" data-ch="${c.id}"><td><b>${esc(c.number)}</b></td><td>${esc(c.carrier)}</td><td>${esc(D.phones.find(p=>p.id===c.phoneId)?.nick||'—')}</td><td><span class="tag ${c.status==='Em uso'?'t-ok':'t-void'}">${esc(c.status||'—')}</span></td><td>${a.map(x=>esc(accWho(x)+' · '+accName(x))).join('<br>')||'—'}</td><td class="hint">${esc(c.notes||'')}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nenhum chip cadastrado.</div>'}
-   <p class="hint">Gastos com celular e chip entram no extrato do cliente pelo botão "+ Custo".</p>`;
-  $('#np').onclick=()=>devModal('phones');$('#nc').onclick=()=>devModal('chips');
-  $$('[data-ph]').forEach(r=>r.onclick=()=>devModal('phones',r.dataset.ph));$$('[data-ch]').forEach(r=>r.onclick=()=>devModal('chips',r.dataset.ch))}
-function devModal(col,id){const d=id?D[col].find(x=>x.id===id):{};const ph=col==='phones';const ST=['Em uso','Livre','Com defeito','Descartado'];
-  openModal(`<div class="mh"><h2>${id?'Editar':'Novo'} ${ph?'celular':'chip'}</h2><button class="btn ghost" data-close>Fechar</button></div><form id="df" class="grid">
-   ${ph?fld('Apelido (ex.: Cel 03)',inp('nick',d.nick,'text','required'))+fld('Modelo',inp('model',d.model))+fld('IMEI (opcional)',inp('imei',d.imei)):fld('Número',inp('number',d.number,'tel','required'))+fld('Operadora',inp('carrier',d.carrier))+fld('Celular',`<select name="phoneId">${opt([['','—'],...D.phones.filter(p=>isA()||p.agentId===ME.id).map(p=>[p.id,p.nick||p.model])],d.phoneId||'')}</select>`)}
-   ${fld('Status',`<select name="status">${opt(ST,d.status||'Em uso')}</select>`)}${fld('Observações',inp('notes',d.notes),1)}
-   <div class="row wide"><button class="btn pri">Salvar</button>${id?'<button type="button" class="btn dng" id="ddel">Excluir</button>':''}</div></form>`);
-  const f=$('#df');f.onsubmit=async e=>{e.preventDefault();const v=ph?{nick:val(f,'nick'),model:val(f,'model'),imei:val(f,'imei')}:{number:val(f,'number'),carrier:val(f,'carrier'),phoneId:val(f,'phoneId')};
-    Object.assign(v,{status:val(f,'status'),notes:val(f,'notes')});if(!id){v.agentId=ME.id;v.createdAt=Date.now()}
-    if(await save([{op:id?'update':'set',c:col,id:id||nid(ph?'p':'c'),v}],'Salvo'))closeModal()};
-  $('#ddel')?.addEventListener('click',async()=>{if(!await ask({title:'Excluir?',msg:'As contas ligadas a ele ficam sem aparelho/chip.',ok:'Excluir',danger:true}))return;if(await save([{op:'del',c:col,id}],'Excluído'))closeModal()})}
+/* ---- celulares (o chip fica no cadastro do próprio celular) ---- */
+const CARRIERS=['Vivo','Claro','TIM','Pague Menos','Outra'];
+const phIds=p=>p.phoneIds||(p.phoneId?[p.phoneId]:[]);
+const PH=id=>D.phones.find(z=>z.id===id);
+const phLabel=z=>z?[z.name||z.nick||'Celular',z.carrier,z.number].filter(Boolean).join(' · '):'—';
+const phAccs=pid=>D.accounts.filter(a=>phIds(PRIV(a.id)).includes(pid));
+const myPhones=()=>D.phones.filter(z=>isA()||z.agentId===ME.id);
+/* campos que faltam: não bloqueia salvar (conta e celular nascem em momentos diferentes), só avisa em vermelho */
+function accMissing(a){const p=PRIV(a.id);const m=[];if(!p.owner)m.push('nome');if(!p.cpf)m.push('CPF');if(!p.email)m.push('e-mail');if(!p.birth)m.push('nascimento');
+  if(a.status!=='encerrada'&&!phIds(p).some(id=>PH(id)))m.push('celular');return m}
+function phMissing(z){const m=[];if(!z.desc)m.push('descrição');if(!z.carrier)m.push('operadora');if(!z.number)m.push('número do chip');
+  if(z.active!==false&&!phAccs(z.id).some(a=>a.status!=='encerrada'))m.push('contas');return m}
+const missTag=m=>m.length?`<span class="tag t-bad" title="Falta: ${esc(m.join(', '))}">falta ${esc(m.join(', '))}</span>`:'';
+const fmtCPF=v=>{const d=String(v||'').replace(/\D/g,'').slice(0,11);return d.length<4?d:d.length<7?d.slice(0,3)+'.'+d.slice(3):d.length<10?d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6):d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6,9)+'-'+d.slice(9)};
+function cpfOk(v){const d=String(v||'').replace(/\D/g,'');if(d.length!==11||/^(\d)\1+$/.test(d))return false;
+  for(const n of [9,10]){let s=0;for(let i=0;i<n;i++)s+=+d[i]*(n+1-i);const r=s*10%11%10;if(r!==+d[n])return false}return true}
+let PF={st:'on',q:''};
+function vAparelhos(){const all=myPhones();
+  $('#main').innerHTML=`<div class="sec" style="margin-top:0"><h1>Celulares</h1><button class="btn sm pri" id="np">+ Celular</button></div>
+   <p class="sub">Cada celular com o chip dele e as contas que estão nele. Toque num celular para editar, ligar contas, inativar ou substituir.</p>
+   <div class="filters" style="margin-top:14px;grid-template-columns:2fr 1fr"><input id="pq" placeholder="Buscar nome, número, cliente, casa…" value="${esc(PF.q)}"><select id="ps">${opt([['on','Ativos'],['off','Inativos'],['all','Todos']],PF.st)}</select></div><div id="pl"></div>`;
+  const draw=()=>{const q=nz(PF.q);const L=all.filter(z=>(PF.st==='all'||(PF.st==='on')===(z.active!==false))&&(!q||nz([z.name,z.desc,z.number,z.carrier,...phAccs(z.id).map(a=>accWho(a)+' '+accName(a)+' '+(PRIV(a.id).owner||''))].join(' ')).includes(q)))
+      .sort((a,b)=>(a.active===false)-(b.active===false)||String(a.name||'').localeCompare(String(b.name||''),'pt',{numeric:true}));
+    $('#pl').innerHTML=L.length?`<div class="phg">${L.map(z=>{const ac=phAccs(z.id).filter(a=>a.status!=='encerrada'),m=phMissing(z);
+      return`<div class="phc click ${z.active===false?'off':''} ${m.length?'miss':''}" data-ph="${z.id}"><div class="phh"><b>📱 ${esc(z.name||'Celular')}</b>${z.active===false?'<span class="tag t-done">inativo</span>':'<span class="tag t-ok">ativo</span>'}</div>
+        <div class="hint">${esc([z.carrier,z.number].filter(Boolean).join(' · ')||'sem chip')}${isA()?' · '+esc(uname(z.agentId)):''}</div>${z.desc?`<div class="hint">${esc(z.desc)}</div>`:''}
+        ${ac.length?`<div class="phacc">${ac.map(a=>`<div>${esc(accName(a))} <span class="hint">· ${esc(accWho(a))}${PRIV(a.id).owner?' · '+esc(PRIV(a.id).owner):''}</span>${phIds(PRIV(a.id)).length>1?' <span class="tag t-warn">também em outro</span>':''}</div>`).join('')}</div>`:'<div class="hint" style="margin-top:6px">Nenhuma conta aberta.</div>'}
+        ${m.length?`<div class="missl">Falta: ${esc(m.join(', '))}</div>`:''}</div>`}).join('')}</div>`:'<div class="empty">Nenhum celular aqui.</div>'};
+  $('#pq').oninput=e=>{PF.q=e.target.value;draw()};$('#ps').onchange=e=>{PF.st=e.target.value;draw()};draw();
+  $('#np').onclick=()=>phoneModal();
+  $('#pl').addEventListener('click',e=>{const r=e.target.closest('[data-ph]');if(r)phoneModal(r.dataset.ph)})}
+/* contas que o celular pode receber: abertas e dos clientes do dono do celular */
+const linkableAccs=agentId=>D.accounts.filter(a=>a.status!=='encerrada'&&(isA()?(!agentId||(a.agentIds||[]).includes(agentId)):(a.agentIds||[]).includes(ME.id)));
+function phoneModal(id,pre){const z=id?PH(id):{active:true,...(pre||{})};const agents=D.users.filter(u=>u.role==='agent'&&u.active!==false);
+  let owner=z.agentId||(isG()?ME.id:(agents[0]?.id||''));const cur=new Set(id?phAccs(id).map(a=>a.id):[]);const pick=new Set(cur);
+  const accRows=()=>{const L=linkableAccs(owner);const extra=[...pick].filter(x=>!L.some(a=>a.id===x)).map(ACC).filter(Boolean);
+    return[...L,...extra].map(a=>{const others=phIds(PRIV(a.id)).filter(x=>x!==id&&PH(x));return`<label class="c"><input type="checkbox" data-pa="${a.id}" ${pick.has(a.id)?'checked':''}> ${esc(accName(a))} <span class="hint">· ${esc(accWho(a))}${PRIV(a.id).owner?' · '+esc(PRIV(a.id).owner):''}</span>${others.length?` <span class="tag t-warn">já no ${esc(others.map(x=>PH(x).name||'outro').join(', '))}</span>`:''}</label>`}).join('')||'<p class="hint">Nenhuma conta aberta para ligar.</p>'};
+  openModal(`<div class="mh"><div><h2>${id?'📱 '+esc(z.name||'Celular'):'Novo celular'}</h2>${id?`<p class="sub">${esc([z.carrier,z.number].filter(Boolean).join(' · '))}</p>`:''}</div><button class="btn ghost" data-close>Fechar</button></div>
+   ${id&&phMissing(z).length?`<div class="alert bad">Falta preencher: ${esc(phMissing(z).join(', '))}</div>`:''}
+   <form id="pf" class="grid">${fld('Nome (ex.: Cel 03)',inp('name',z.name||z.nick,'text','required'))}
+    ${fld('Operadora do chip',`<select name="carrier">${opt([['','—'],...CARRIERS.map(c=>[c,c])],z.carrier||'')}</select>`)}
+    ${fld('Número do chip',inp('number',z.number,'tel'))}
+    ${isA()?fld('Agente responsável',`<select name="agentId">${opt([['','—'],...agents.map(u=>[u.id,u.name])],owner)}</select>`):''}
+    ${fld('Descrição (modelo, onde fica, cor…)',inp('desc',z.desc),1)}
+    <label class="c wide"><input type="checkbox" name="active" ${z.active!==false?'checked':''}> Celular ativo (em uso)</label>
+    <div class="wide"><div class="hint" style="font-weight:700;margin-bottom:4px">Contas neste celular</div><div id="pacc">${accRows()}</div></div>
+    <div class="row wide"><button class="btn pri">Salvar</button>${id&&z.active!==false?'<button type="button" class="btn" id="prep">Substituir celular…</button>':''}${id&&isA()?'<button type="button" class="btn dng" id="pdel">Excluir</button>':''}</div></form>
+   <p class="hint">Uma conta pode estar em mais de um celular; o site só pede confirmação.</p>`);
+  const f=$('#pf');
+  f.querySelector('[name=number]').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'').slice(0,11);e.target.value=d.length>6?`${d.slice(0,2)} ${d.slice(2,d.length-4)}-${d.slice(-4)}`:d});
+  f.querySelector('[name=agentId]')?.addEventListener('change',e=>{owner=e.target.value;$('#pacc').innerHTML=accRows()});
+  $('#pacc').addEventListener('change',async e=>{const c=e.target.closest('[data-pa]');if(!c)return;const aid=c.dataset.pa;
+    if(c.checked){const others=phIds(PRIV(aid)).filter(x=>x!==id&&PH(x));
+      if(others.length&&!await ask({title:'Conta já está em outro celular',msg:`${accName(ACC(aid))} já está no ${others.map(x=>PH(x).name||'outro celular').join(', ')}. Ligar também a este?`,ok:'Ligar também'})){c.checked=false;return}
+      pick.add(aid)}else pick.delete(aid)});
+  f.onsubmit=async e=>{e.preventDefault();const pid=id||nid('p');let active=!!val(f,'active');
+    if(isA())owner=val(f,'agentId');if(!owner){toast('Escolha o agente responsável');return}
+    if(z.active!==false&&!active&&pick.size&&await ask({title:'Celular inativo',msg:`Ele ainda tem ${pick.size} conta${pick.size>1?'s':''}. Soltar essas contas deste celular?`,ok:'Soltar as contas'}))pick.clear();
+    const v={name:val(f,'name'),carrier:val(f,'carrier'),number:val(f,'number'),desc:val(f,'desc'),active,agentId:owner};if(!id){v.createdAt=Date.now();v.by=ME.id}
+    const ops=[{op:id?'update':'set',c:'phones',id:pid,v}];
+    for(const aid of new Set([...cur,...pick])){const has=pick.has(aid);if(has===cur.has(aid))continue;const ids=phIds(PRIV(aid)).filter(x=>x!==pid);if(has)ids.push(pid);ops.push({op:'update',c:'accpriv',id:aid,v:{phoneIds:ids,phoneId:ids[0]||''}})}
+    if(await save(ops,id?'Celular atualizado':'Celular cadastrado'))closeModal()};
+  $('#prep')?.addEventListener('click',()=>replaceModal(id));
+  $('#pdel')?.addEventListener('click',async()=>{if(!await ask({title:'Excluir celular?',msg:'As contas ligadas a ele ficam sem este celular. Para guardar o histórico, prefira inativar.',ok:'Excluir',danger:true}))return;
+    const ops=[{op:'del',c:'phones',id}];for(const a of phAccs(id)){const ids=phIds(PRIV(a.id)).filter(x=>x!==id);ops.push({op:'update',c:'accpriv',id:a.id,v:{phoneIds:ids,phoneId:ids[0]||''}})}
+    if(await save(ops,'Celular excluído'))closeModal()})}
+/* celular quebrou/trocou: passa todas as contas para outro e inativa o antigo */
+function replaceModal(id){const z=PH(id);const accs=phAccs(id).filter(a=>a.status!=='encerrada');const alt=D.phones.filter(x=>x.id!==id&&x.active!==false&&x.agentId===z.agentId);
+  openModal(`<div class="mh"><h2>Substituir ${esc(z.name||'celular')}</h2><button class="btn ghost" data-close>Fechar</button></div>
+   <p>As ${accs.length} conta${accs.length===1?'':'s'} dele passam para o novo celular, e o ${esc(z.name||'antigo')} fica inativo.</p>
+   <form id="rf" class="grid">${fld('Novo celular',`<select name="to">${opt([['__new','+ Cadastrar um novo agora'],...alt.map(x=>[x.id,phLabel(x)])],'__new')}</select>`,1)}
+    <div class="wide grid" id="rnew" style="padding:0">${fld('Nome',inp('name',''))}${fld('Operadora do chip',`<select name="carrier">${opt([['','—'],...CARRIERS.map(c=>[c,c])],z.carrier||'')}</select>`)}${fld('Número do chip',inp('number',z.number,'tel'))}${fld('Descrição',inp('desc',''))}</div>
+    <div class="row wide"><button class="btn pri">Substituir</button></div></form>`);
+  const f=$('#rf');const tog=()=>{$('#rnew').hidden=val(f,'to')!=='__new'};f.querySelector('[name=to]').onchange=tog;tog();
+  f.onsubmit=async e=>{e.preventDefault();let to=val(f,'to');const ops=[];
+    if(to==='__new'){if(!val(f,'name')){toast('Dê um nome ao novo celular');return}to=nid('p');ops.push({op:'set',c:'phones',id:to,v:{name:val(f,'name'),carrier:val(f,'carrier'),number:val(f,'number'),desc:val(f,'desc'),active:true,agentId:z.agentId,createdAt:Date.now(),by:ME.id,replaces:id}})}
+    ops.push({op:'update',c:'phones',id,v:{active:false,replacedBy:to,replacedAt:Date.now()}});
+    for(const a of phAccs(id)){const ids=phIds(PRIV(a.id)).map(x=>x===id?to:x);ops.push({op:'update',c:'accpriv',id:a.id,v:{phoneIds:[...new Set(ids)],phoneId:ids[0]||''}})}
+    if(await save(ops,'Celular substituído'))closeModal()}}
 
 /* ---- comissões ---- */
 let CMP='m';
