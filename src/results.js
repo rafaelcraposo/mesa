@@ -148,8 +148,8 @@ function rankHTML(L){const BY={};const add=(sp,side,k,u,r)=>{const M=((BY[sp]=BY
   if(!sports.includes(RKS))RKS=sports[0];
   const tbl=(M,tt)=>{const R=Object.values(M);if(!R.length)return`<div class="rkc"><h3>${tt}</h3><p class="hint">—</p></div>`;
     const top=R.filter(r=>r.u>0.004).sort((a,b)=>b.u-a.u||b.g-a.g).slice(0,10),bot=R.filter(r=>r.u<-0.004).sort((a,b)=>a.u-b.u||b.l-a.l).slice(0,10);
-    const head='<thead><tr><th></th><th data-r="t"></th><th class="n">Green</th><th class="n">Red</th><th class="n" data-r="a">Unid.</th></tr></thead>';
-    const rows=X=>X.map((r,i)=>`<tr><td class="hint">${i+1}</td><td><b>${esc(r.name)}</b></td><td class="n pos">${r.g}</td><td class="n neg">${r.l}</td><td class="n ${cls(r.u)}"><b>${fu(r.u)}</b></td></tr>`).join('');
+    const head='<thead><tr><th data-r="t">Time / jogador</th><th class="n" data-r="nl">Greens · reds</th><th class="n" data-r="a">Unid.</th></tr></thead>';
+    const rows=X=>X.map((r,i)=>`<tr><td><b>${i+1}º ${esc(r.name)}</b></td><td class="n"><span class="pos">${r.g} green${r.g===1?'':'s'}</span> · <span class="neg">${r.l} red${r.l===1?'':'s'}</span></td><td class="n ${cls(r.u)}"><b>${fu(r.u)}</b></td></tr>`).join('');
     return`<div class="rkc"><h3>${tt}</h3><div class="hint" style="margin:6px 0 4px">Mais lucro</div>${top.length?`<table class="rows rkt">${head}<tbody>${rows(top)}</tbody></table>`:'<p class="hint">—</p>'}
       <div class="hint" style="margin:12px 0 4px">Mais prejuízo</div>${bot.length?`<table class="rows rkt">${head}<tbody>${rows(bot)}</tbody></table>`:'<p class="hint">—</p>'}</div>`};
   return`<div class="sec"><h2>Ranking de times e jogadores</h2><span class="sub">em unidades</span></div>
