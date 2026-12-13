@@ -373,7 +373,7 @@ const QS=new URLSearchParams(location.search);
 const DEMO=QS.has('demo');
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 /* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
-const BUILD='1797122393';
+const BUILD='1797122752';
 async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
   if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!F&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
 if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
@@ -914,6 +914,7 @@ function rRes(){const mode=RF.mode,all=rBase(),[from,to]=perRange();const L=all.
   $('#rview').onclick=e=>{const b=e.target.closest('[data-v]');if(b){RF.view=b.dataset.v;rRes()}};
   $('#calp')?.addEventListener('click',()=>{RF.cal=months[months.indexOf(calM)-1];rRes()});$('#caln')?.addEventListener('click',()=>{RF.cal=months[months.indexOf(calM)+1];rRes()});
   $('#rdim').onchange=e=>{RF.dim=e.target.value;rRes()};
+  $$('[data-rks]').forEach(b=>b.onclick=()=>{RKS=b.dataset.rks;rRes()});
   $$('[data-day]').forEach(el=>el.onclick=()=>dayModal(el.dataset.day,days[el.dataset.day]||[],mode));
   $$('[data-month]').forEach(el=>el.onclick=()=>{RF.view='cal';RF.cal=el.dataset.month;rRes();$('#rview').scrollIntoView({behavior:'smooth'})})}
 const bar=(v,max)=>`<div class="rbar"><i class="${v<0?'neg':''}" style="width:${Math.min(100,Math.abs(v)/max*100).toFixed(1)}%"></i></div>`;
@@ -945,15 +946,28 @@ function legSides(l){const tp=subType(l.sport,l.market,l.sub),sub=String(l.sub||
   else if(tp==='team'||tp==='player'){if(P)(under?con:fav).push(P)}
   else if(tp==='sum'){for(const x of [P,O])if(x)(under?con:fav).push(x)}
   return{fav,con}}
-function rankHTML(L){const F={},C={};const add=(M,k,x)=>{const key=nz(k);const r=M[key]=M[key]||{name:k,u:0,n:0,g:0,l:0};r.u+=x.v.u;r.n++;if(x.v.pl>0.004)r.g++;else if(x.v.pl<-0.004)r.l++};
-  for(const x of L){if(betKind(x.b)!=='simple')continue;const s=legSides(legsOf(x.b)[0]);for(const k of s.fav)add(F,k,x);for(const k of s.con)add(C,k,x)}
-  const tbl=(M,tt)=>{const R=Object.values(M);if(!R.length)return`<div class="rkc"><h3>${tt}</h3><div class="empty">Sem apostas simples no período.</div></div>`;
-    const top=R.filter(r=>r.u>0.004).sort((a,b)=>b.u-a.u).slice(0,10),bot=R.filter(r=>r.u<-0.004).sort((a,b)=>a.u-b.u).slice(0,10);
-    const rows=(X)=>X.map((r,i)=>`<tr><td class="hint">${i+1}</td><td><b>${esc(r.name)}</b></td><td class="n">${r.n}</td><td class="n hint">${r.g}-${r.l}</td><td class="n ${cls(r.u)}"><b>${fu(r.u)}</b></td></tr>`).join('');
-    return`<div class="rkc"><h3>${tt}</h3><div class="hint" style="margin:6px 0 4px">Mais lucro</div>${top.length?`<table class="rows rkt"><tbody>${rows(top)}</tbody></table>`:'<p class="hint">—</p>'}
-      <div class="hint" style="margin:12px 0 4px">Mais prejuízo</div>${bot.length?`<table class="rows rkt"><tbody>${rows(bot)}</tbody></table>`:'<p class="hint">—</p>'}</div>`};
-  return`<div class="sec"><h2>Ranking de times e jogadores</h2><span class="sub">em unidades · apostas simples</span></div><div class="rkg">${tbl(F,'A favor')}${tbl(C,'Contra')}</div>
-   <p class="hint">"A favor": o jogador/time em quem apostamos (ex.: yuurih em "yuurih +2,5 x torzsi", ou over de kills dele). "Contra": o adversário do duelo ou o jogador/time do under.</p>`}
+let RKS='';
+/* ranking por esporte; múltiplas e sistemas entram seleção por seleção, como se cada uma fosse simples de 1u */
+const legU=(r,o)=>({win:o-1,hw:(o-1)/2,void:0,hl:-.5,loss:-1})[r];
+function rankHTML(L){const BY={};const add=(sp,side,k,u,r)=>{const M=((BY[sp]=BY[sp]||{fav:{},con:{}})[side]);const key=nz(k);const e=M[key]=M[key]||{name:k,u:0,n:0,g:0,l:0};
+    e.u+=u;e.n++;if(r==='win'||r==='hw')e.g++;else if(r==='loss'||r==='hl')e.l++};
+  for(const x of L){const simple=betKind(x.b)==='simple';
+    for(const l of legsOf(x.b)){const r=simple?(l.result&&l.result!=='pending'?l.result:x.b.result):l.result;if(!['win','hw','void','hl','loss'].includes(r))continue;
+      const u=simple?x.v.u:legU(r,num(l.odds));const sp=l.sport||'Outros',sd=legSides(l);
+      for(const k of sd.fav)add(sp,'fav',k,u,r);for(const k of sd.con)add(sp,'con',k,u,r)}}
+  const sports=Object.keys(BY).sort((a,b)=>sportsList().indexOf(a)-sportsList().indexOf(b));
+  if(!sports.length)return`<div class="sec"><h2>Ranking de times e jogadores</h2></div><div class="empty">Sem apostas no período.</div>`;
+  if(!sports.includes(RKS))RKS=sports[0];
+  const tbl=(M,tt)=>{const R=Object.values(M);if(!R.length)return`<div class="rkc"><h3>${tt}</h3><p class="hint">—</p></div>`;
+    const top=R.filter(r=>r.u>0.004).sort((a,b)=>b.u-a.u||b.g-a.g).slice(0,10),bot=R.filter(r=>r.u<-0.004).sort((a,b)=>a.u-b.u||b.l-a.l).slice(0,10);
+    const head='<thead><tr><th></th><th data-r="t"></th><th class="n">Green</th><th class="n">Red</th><th class="n" data-r="a">Unid.</th></tr></thead>';
+    const rows=X=>X.map((r,i)=>`<tr><td class="hint">${i+1}</td><td><b>${esc(r.name)}</b></td><td class="n pos">${r.g}</td><td class="n neg">${r.l}</td><td class="n ${cls(r.u)}"><b>${fu(r.u)}</b></td></tr>`).join('');
+    return`<div class="rkc"><h3>${tt}</h3><div class="hint" style="margin:6px 0 4px">Mais lucro</div>${top.length?`<table class="rows rkt">${head}<tbody>${rows(top)}</tbody></table>`:'<p class="hint">—</p>'}
+      <div class="hint" style="margin:12px 0 4px">Mais prejuízo</div>${bot.length?`<table class="rows rkt">${head}<tbody>${rows(bot)}</tbody></table>`:'<p class="hint">—</p>'}</div>`};
+  return`<div class="sec"><h2>Ranking de times e jogadores</h2><span class="sub">em unidades</span></div>
+   <div class="seg" id="rks" style="margin-bottom:10px;flex-wrap:wrap">${sports.map(sp=>`<button data-rks="${esc(sp)}" class="${sp===RKS?'on':''}">${esc(sp)}</button>`).join('')}</div>
+   <div class="rkg">${tbl(BY[RKS].fav,'A favor')}${tbl(BY[RKS].con,'Contra')}</div>
+   <p class="hint">"A favor": o jogador/time em quem apostamos (ex.: yuurih em "yuurih +2,5 x torzsi", ou over de kills dele). "Contra": o adversário do duelo ou o jogador/time do under. Seleções de múltiplas e sistemas contam como aposta simples de 1u (green = odd − 1; red = −1; meio green/red pela metade).</p>`}
 function betRows(L,mode){if(!L.length)return'<div class="empty">Nada no período.</div>';
   return`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Jogo</th><th data-r="t">Aposta</th><th data-r="nl">Casa</th><th class="n">Odd</th><th data-r="nl">Resultado</th><th class="n">${isC()?'Sua parte':'Apostado'}</th><th class="n" data-r="a">${mode==='u'?'Unid.':'Lucro (R$)'}</th></tr></thead><tbody>${
     L.slice().sort((x,y)=>byDesc(x.b,y.b)).slice(0,300).map(x=>{const b=x.b;return`<tr class="${isA()?'click':''}" ${isA()?`data-bet="${b.id}"`:''}><td>${dBR(x.d)} ${esc(legsSorted(b)[0]?.time||'')}</td><td><b>${esc(betTitle(b))}</b><div class="hint">${b.kind&&b.kind!=='simple'?esc(legsSorted(b).map(legLabel).join(' · ')):esc(betEvent(b))}</div></td><td>${esc(b.book)}</td><td class="n">${odd(betOdd(b))}</td><td>${tagRes(b.result)}</td><td class="n">${rs(x.v.st)}</td><td class="n ${cls(vv(x.v,mode))}">${fv(x.v,mode)}</td></tr>`}).join('')}</tbody></table></div>`}
