@@ -412,7 +412,7 @@ function vNotif(){const t=ME.tg||{},p=ME.prefs||{};const ready=S.worker&&S.bot;
   $('#main').innerHTML=`<h1>Notificações</h1><p class="sub">Receba avisos no seu Telegram.</p>
    <div class="card" style="margin-top:14px"><h2>Telegram</h2>
     ${t.chat?`<div class="ok">Conectado${t.name?' como <b>'+esc(t.name)+'</b>':''}${t.phone?' · '+esc(t.phone):''}.</div><div class="row"><button class="btn" id="tgt">Enviar teste</button><button class="btn ghost" id="tgx">Desconectar</button></div>`:
-     ready?`<p>Toque em conectar: o Telegram abre; toque em <b>Iniciar</b>, depois em <b>Compartilhar meu número</b> e por fim no botão <b>Concluir no site da Mesa</b> que o bot enviar.</p>${ME.phone?`<p class="hint">Número do seu cadastro: ${esc(ME.phone)}</p>`:''}<div class="row"><button class="btn pri" id="tgc">Conectar Telegram</button></div><p class="hint" id="tgs"></p>`:
+     ready?`<p>Toque em conectar: o Telegram abre; toque em <b>Iniciar</b>, depois em <b>Compartilhar meu número</b> e por fim no botão <b>Volte para o Painel</b> que o bot enviar.</p>${ME.phone?`<p class="hint">Número do seu cadastro: ${esc(ME.phone)}</p>`:''}<div class="row"><button class="btn pri" id="tgc">Conectar Telegram</button></div><p class="hint" id="tgs"></p>`:
      '<div class="alert">O administrador ainda não ligou o bot do Telegram.</div>'}</div>
    <div class="card"><h2>O que você quer receber</h2>${items.map(([k,n])=>`<label class="c"><input type="checkbox" data-pf="${k}" ${p[k]!==false?'checked':''}> ${n}</label>`).join('')}</div>`;
   $$('[data-pf]').forEach(x=>x.onchange=()=>save([{op:'update',c:'users',id:ME.id,v:{prefs:{...(ME.prefs||{}),[x.dataset.pf]:x.checked}}}],'Preferência salva'));

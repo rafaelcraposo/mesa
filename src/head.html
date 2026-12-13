@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Mesa · Acompanhamento de apostas</title>
+<title>Painel</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%230E1B2C%22/%3E%3Ctext x=%2232%22 y=%2240%22 text-anchor=%22middle%22 font-family=%22Georgia,serif%22 font-size=%2226%22 letter-spacing=%223%22 fill=%22%23EEF2F7%22%3ER%C2%B7F%3C/text%3E%3Crect x=%2216%22 y=%2247%22 width=%2232%22 height=%222%22 fill=%22%235BE3A8%22/%3E%3C/svg%3E">
 <meta name="robots" content="noindex,nofollow">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: mesa de operação séria e transparente: calma, contábil, sem exagero.
    IDEA: um livro-caixa compartilhado — cada real tem origem, data e autor.
@@ -254,12 +255,20 @@ html[data-theme="dark"] .toast{background:#EEF2F7;color:#0E1B2C}
 .thm{background:transparent;border:1px solid #2A3D57;color:#DDE5EF;border-radius:10px;min-height:36px;min-width:36px;padding:0 9px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .thm svg{width:18px;height:18px}
 .tbr{display:flex;align-items:center;gap:8px}
+
+/* marca R·F */
+.rf{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:27px;letter-spacing:.3em;margin-right:-.3em;line-height:1;color:#EEF2F7;display:inline-block;padding-bottom:5px;border-bottom:1px solid var(--mint)}
+.rf em{font-style:normal;color:var(--mint)}
+.rf.big{font-size:46px;color:var(--navy);border-bottom-color:#16805A;padding-bottom:8px}.rf.big em{color:#16805A}
+html[data-theme="dark"] .rf.big{color:#EEF2F7;border-bottom-color:var(--mint)}html[data-theme="dark"] .rf.big em{color:var(--mint)}
+.rf.sm{font-size:22px;color:var(--navy);border-bottom-color:#16805A}.rf.sm em{color:#16805A}
+.loginmark{text-align:center;margin:2vh 0 18px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('table.rows td:not([data-l]),table.alloc td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr')?.cells[i];c.dataset.l=h?.textContent||'';const r=h?.dataset.r;if(r)c.classList.add(...r.split(' '))}}).observe(document,{childList:true,subtree:true})</script>
 <script>try{if(localStorage.getItem('mesa-tema')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
 </head><body>
 <div id="demobar" class="demo" hidden></div>
-<header class="top"><div class="tb"><div class="brand"><i></i>Mesa</div><div class="tbr"><div class="who" id="who"></div><button class="thm" id="thm" aria-label="Modo claro ou escuro" title="Modo claro / escuro"></button></div></div></header>
+<header class="top"><div class="tb"><div class="brand" aria-label="Painel"><span class="rf">R<em>·</em>F</span></div><div class="tbr"><div class="who" id="who"></div><button class="thm" id="thm" aria-label="Modo claro ou escuro" title="Modo claro / escuro"></button></div></div></header>
 <div class="wrap">
 <div id="gate"></div>
 <nav id="nav" hidden></nav>

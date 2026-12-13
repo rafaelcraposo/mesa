@@ -173,7 +173,7 @@ function reportModal(cid,ym){const c=U(cid);const months=reportMonths(cid);ym=ym
   openModal(`<div class="mh noprint"><div><h2>Resumo do mês</h2><p class="sub">${esc(c.name)}</p></div><button class="btn ghost" data-close>Fechar</button></div>
    <div class="row noprint" style="margin-bottom:12px"><select id="rmM" style="width:auto">${opt(months.map(m=>[m,mName(m)]),ym)}</select><button class="btn pri" id="rmP">Salvar PDF / imprimir</button></div>
    <div id="report" class="report">
-    <div class="rph"><div><div class="rpl"><span class="logo">☰</span> Mesa</div><h2>${mName(ym)}</h2><div class="hint">${esc(c.name)} · gerado em ${dtBR(Date.now())}</div></div>
+    <div class="rph"><div><div class="rpl"><span class="rf sm">R<em>·</em>F</span></div><h2>${mName(ym)}</h2><div class="hint">${esc(c.name)} · gerado em ${dtBR(Date.now())}</div></div>
      <div class="rpbig ${cls(A.pl)}"><span>Resultado das apostas</span><b>${brl(A.pl)}</b><i>${fu(A.u)} · ROI ${pc(A.st?A.pl/A.st:NaN)}</i></div></div>
     <div class="kp">${kpi('Apostas',A.n,`${A.g} green · ${A.l} red`)}${kpi('Acerto',pc(A.g+A.l?A.g/(A.g+A.l):NaN,0).replace('+',''),`odd média ${A.n?(A.o/A.n).toFixed(2).replace('.',','):'—'}`)}${kpi('Apostado',rs(A.st),'sua parte')}${kpi('Dias com aposta',Object.keys(days).length,best.length?`melhor: ${dBR(best[0])}`:'')}</div>
     <h3>Dia a dia</h3>${calGrid(ym,days,'brl').replace(/ click/g,'').replace(/<p class="hint">.*?<\/p>/,'')}
@@ -185,5 +185,5 @@ function reportModal(cid,ym){const c=U(cid);const months=reportMonths(cid);ym=ym
     <h3>Situação hoje</h3><div class="kp">${kpi('Banca atual',rs(f.banca),'contas + caixa')}${kpi('Investido',rs(f.investido))}${kpi('Resultado total',brl(f.resultado),pc(f.investido?f.resultado/f.investido:NaN),cls(f.resultado))}</div>
     <p class="hint">Valores em R$ (contas em dólar pela cotação US$ 1 = ${rs(S.usdRate)}). Apostas mostram a sua parte. O lucro é dividido só quando há saque com lucro novo.</p></div>`);
   $('#rmM').onchange=e=>reportModal(cid,e.target.value);
-  $('#rmP').onclick=()=>{document.body.classList.add('printing');const t=document.title;document.title=`Mesa - ${c.name} - ${mName(ym)}`;setTimeout(()=>{print();document.body.classList.remove('printing');document.title=t},50)}}
+  $('#rmP').onclick=()=>{document.body.classList.add('printing');const t=document.title;document.title=`Painel - ${c.name} - ${mName(ym)}`;setTimeout(()=>{print();document.body.classList.remove('printing');document.title=t},50)}}
 document.addEventListener('click',e=>{if(e.target.closest('#irep')&&ME)reportModal(ME.id)});

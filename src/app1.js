@@ -118,7 +118,7 @@ async function boot(){
       if(was!==ME.role)listen();else afterData()},e=>console.warn(e))})}
 async function showLogin(){$('#nav').hidden=$('#main').hidden=true;$('#who').innerHTML='';
   let first=false;try{const b=await fb.getDoc(fb.doc(FS,'meta','boot'));first=!b.exists()}catch{}
-  $('#gate').innerHTML=`<form class="card login" id="lf"><h1>${first?'Primeiro acesso':'Entrar'}</h1><p class="sub">${first?'Crie o login do administrador principal.':'Acesso restrito a investidores, agentes e administradores.'}</p>
+  $('#gate').innerHTML=`<div class="loginmark"><span class="rf big">R<em>·</em>F</span></div><form class="card login" id="lf"><h1>${first?'Primeiro acesso':'Entrar'}</h1><p class="sub">${first?'Crie o login do administrador principal.':'Acesso restrito a investidores, agentes e administradores.'}</p>
    <div class="grid" style="grid-template-columns:1fr">${first?fld('Seu nome',inp('name','')):''}${fld('Usuário',inp('user','','text','autocomplete="username" autocapitalize="none"'))}${fld('Senha',inp('pass','','password','autocomplete="current-password"'))}</div>
    <div class="row" style="margin-top:12px"><button class="btn pri">${first?'Criar administrador':'Entrar'}</button></div><p class="hint" id="lerr"></p></form>`;
   $('#lf').onsubmit=async e=>{e.preventDefault();const f=$('#lf'),u=val(f,'user'),p=val(f,'pass');$('#lerr').textContent='';
