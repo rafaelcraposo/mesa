@@ -57,7 +57,7 @@ const fld=(lab,inner,wide)=>`<label class="f${wide?' wide':''}">${lab}${inner}</
 const inp=(name,v,type='text',extra='')=>`<input name="${name}" type="${type}" value="${esc(v??'')}" ${type==='num'?'inputmode="decimal"':''} ${extra}>`.replace('type="num"','type="text"');
 
 /* ================= ESTADO ================= */
-let D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};
+let D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[],payouts:[]};
 let S={houses:[],book:'1win',sport:'CS2',usdRate:5,unitBRL:50,unitUSD:10,custom:{sports:[],markets:{},subs:{}},worker:'https://mesa-tg.rafaelcoutinhoraposo.workers.dev',bot:'SilvioBorbaBot'};
 let ME=null,bets=[],FIN={},drafts=[];
 const isA=()=>ME?.role==='admin',isG=()=>ME?.role==='agent',isC=()=>ME?.role==='client',isStaff=()=>isA()||isG();
@@ -109,7 +109,7 @@ async function boot(){
   secAuth=auth.getAuth(app.initializeApp(FB,'sec'));
   let meUnsub=null;
   auth.onAuthStateChanged(AU,async user=>{stopListen();if(meUnsub){meUnsub();meUnsub=null}
-    if(!user){ME=null;D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[]};FIN={};F=null;closeModal();$('#main').innerHTML='';$('#bnav').hidden=true;$('#bnav').innerHTML='';$('#who').innerHTML='';showLogin();return}
+    if(!user){ME=null;D={users:[],bets:[],allocs:[],accounts:[],accpriv:[],ledger:[],phones:[],chips:[],payouts:[]};FIN={};F=null;closeModal();$('#main').innerHTML='';$('#bnav').hidden=true;$('#bnav').innerHTML='';$('#who').innerHTML='';showLogin();return}
     $('#gate').innerHTML='<div class="empty">Carregando…</div>';
     meUnsub=fb.onSnapshot(fb.doc(FS,'users',user.uid),{includeMetadataChanges:true},s=>{if(s.metadata.hasPendingWrites||AU.currentUser?.uid!==user.uid)return;const was=ME?.role;
       if(!s.exists()){$('#gate').innerHTML=`<div class="card login"><h2>Usuário sem cadastro</h2><p class="sub">Peça ao administrador para cadastrar você.</p><button class="btn" id="out">Sair</button></div>`;$('#out').onclick=()=>fb.signOut(AU);return}
@@ -134,15 +134,22 @@ function listen(){stopListen();listenGen++;const parts={};const q=fb.query,c=n=>
     const m=new Map();for(const k in parts[col])for(const x of parts[col][k])m.set(x.id,x);D[col]=[...m.values()];
     for(const x of D[col])if(x.at&&x.at.toMillis)x.at=x.at.toMillis();afterData()},e=>{console.warn(col,key,e);/* tenta de novo: logo após criar o acesso o banco pode recusar por alguns segundos */const gen=listenGen;if(relistenN<6)setTimeout(()=>{if(gen===listenGen&&ME){relistenN++;listen()}},4000)}));
   unsubs.push(fb.onSnapshot(fb.doc(FS,'meta','settings'),s=>{if(s.exists())S={...S,...s.data()};afterData()},()=>{}));
-  if(isA()){for(const n of ['users','bets','allocs','accounts','accpriv','ledger','phones'])L(n,'all',c(n))}
+  if(isA()){for(const n of ['users','bets','allocs','accounts','accpriv','ledger','phones','payouts'])L(n,'all',c(n))}
   else if(isG()){L('users','staff',q(c('users'),w('role','in',['admin','agent'])));L('users','mine',q(c('users'),w('agentIds','array-contains',ME.id)));L('bets','all',c('bets'));
-    for(const n of ['allocs','accounts','accpriv','ledger'])L(n,'mine',q(c(n),w('agentIds','array-contains',ME.id)));L('phones','mine',q(c('phones'),w('agentId','==',ME.id)))}
+    for(const n of ['allocs','accounts','accpriv','ledger'])L(n,'mine',q(c(n),w('agentIds','array-contains',ME.id)));L('phones','mine',q(c('phones'),w('agentId','==',ME.id)));L('payouts','mine',q(c('payouts'),w('to','==',ME.id)))}
   else{L('users','staff',q(c('users'),w('role','in',['admin','agent'])));L('bets','all',c('bets'));
     for(const n of ['allocs','accounts'])L(n,'mine',q(c(n),w('clientIds','array-contains',ME.id)));
     L('ledger','mine',q(c('ledger'),w('clientId','==',ME.id)));L('ledger','acc',q(c('ledger'),w('clientIds','array-contains',ME.id)))}
   afterData()}
+/* só o login "rafael" pode zerar dados e dispara o backup semanal */
+const isRafael=()=>isA()&&(ME?.username||'').toLowerCase()==='rafael';
+let bkTried=false;
+function backupJSON(){return JSON.stringify({at:new Date().toISOString(),S,...D})}
+async function autoBackup(){try{if(!isRafael()||Date.now()-(num(S.lastBackup)||0)<7*864e5)return;const js=backupJSON();const ops=[{op:'set',c:'meta',id:'settings',v:{lastBackup:Date.now()},merge:true}];
+  if(js.length<900000)ops.push({op:'set',c:'backups',id:nid('b'),v:{at:Date.now(),by:ME.id,data:js}});
+  if(await save(ops)){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([js],{type:'application/json'}));a.download=`mesa-backup-${today()}.json`;a.click();toast('Backup semanal feito e baixado')}}catch(e){console.warn('backup',e)}}
 function afterData(){if(!ME||(!DEMO&&!AU?.currentUser))return;if(DEMO)ME=D.users.find(u=>u.id===ME.id)||ME;else{const i=D.users.findIndex(u=>u.id===ME.id);if(i>=0)D.users[i]=ME;else D.users.push(ME)}recompute();$('#gate').innerHTML='';$('#nav').hidden=$('#main').hidden=false;
-  $('#who').innerHTML=`<div class="nm"><b>${esc(ME.name)}</b><span>${ROLE[ME.role]}</span></div><button class="out" id="logout">Sair</button>`;if(!tgWatched){tgWatched=true;setTimeout(tgWatch,500)}$('#logout').onclick=()=>DEMO?toast('Na demonstração não tem login: use "Ver como" no topo para trocar de pessoa'):fb.signOut(AU);render()}
+  $('#who').innerHTML=`<div class="nm"><b>${esc(ME.name)}</b><span>${ROLE[ME.role]}</span></div><button class="out" id="logout">Sair</button>`;if(!tgWatched){tgWatched=true;setTimeout(tgWatch,500)}if(!bkTried&&isRafael()&&!DEMO){bkTried=true;setTimeout(autoBackup,8000)}$('#logout').onclick=()=>DEMO?toast('Na demonstração não tem login: use "Ver como" no topo para trocar de pessoa'):fb.signOut(AU);render()}
 
 /* ================= NAVEGAÇÃO ================= */
 const sv=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -153,9 +160,9 @@ const ICO={apostas:sv('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r=
  aparelhos:sv('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/>'),notif:sv('<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'),
  inicio:sv('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>'),extrato:sv('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),mais:sv('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>')};
 document.addEventListener('click',e=>{const m=$('#msheet');if(m&&m.classList.contains('open')&&!e.target.closest('#msheet,#bmore'))m.classList.remove('open')});
-const VIEWS={admin:[['apostas','Apostas'],['hist','Histórico'],['clientes','Clientes'],['contas','Contas'],['aparelhos','Celulares'],['comissoes','Comissões'],['equipe','Equipe'],['ajustes','Ajustes']],
-  agent:[['apostas','Apostas'],['hist','Histórico'],['clientes','Clientes'],['contas','Contas'],['aparelhos','Celulares'],['comissoes','Comissões'],['notif','Notificações']],
-  client:[['inicio','Início'],['apostas','Apostas'],['hist','Histórico'],['extrato','Extrato'],['notif','Notificações']]};
+const VIEWS={admin:[['apostas','Apostas'],['hist','Resultados'],['clientes','Clientes'],['contas','Contas'],['aparelhos','Celulares'],['comissoes','Comissões'],['equipe','Equipe'],['ajustes','Ajustes']],
+  agent:[['apostas','Apostas'],['hist','Resultados'],['clientes','Clientes'],['contas','Contas'],['aparelhos','Celulares'],['comissoes','Comissões'],['notif','Notificações']],
+  client:[['inicio','Início'],['apostas','Apostas'],['hist','Resultados'],['extrato','Extrato'],['notif','Notificações']]};
 const route=()=>{const h=location.hash.slice(1).split('/');const v=VIEWS[ME.role];return{v:v.some(x=>x[0]===h[0])||h[0]==='cliente'?h[0]:v[0][0],arg:h[1]}};
 addEventListener('hashchange',()=>{if(ME){render();scrollTo(0,0)}});
 let renderT=null;
@@ -168,4 +175,4 @@ function render(){if(!ME)return;const r=route();const pend=visBets().filter(b=>b
   const bm=$('#bmore');if(bm)bm.onclick=e=>{e.stopPropagation();$('#msheet').classList.toggle('open')};
   const keep=document.activeElement&&$('#main').contains(document.activeElement)&&document.activeElement.matches('input,textarea,select');
   if(keep&&r.v==='apostas'&&drafts.length){rPend();return}
-  ({apostas:vApostas,hist:vHist,clientes:vClientes,cliente:vCliente,contas:vContas,aparelhos:vAparelhos,comissoes:vComissoes,equipe:vEquipe,ajustes:vAjustes,inicio:vInicio,extrato:vExtrato,notif:vNotif}[r.v]||vApostas)(r.arg)}
+  ({apostas:vApostas,hist:vResultados,clientes:vClientes,cliente:vCliente,contas:vContas,aparelhos:vAparelhos,comissoes:vComissoes,equipe:vEquipe,ajustes:vAjustes,inicio:vInicio,extrato:vExtrato,notif:vNotif}[r.v]||vApostas)(r.arg)}

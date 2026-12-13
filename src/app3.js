@@ -16,12 +16,12 @@ function vClientes(){const L=clients();const FF=L.map(c=>FIN[c.id]).filter(Boole
 function vCliente(cid){const c=U(cid);if(!c||(!isA()&&!(c.agentIds||[]).includes(ME.id))){location.hash='#clientes';return}
   const f=FIN[cid];
   $('#main').innerHTML=`<p><a href="#clientes" class="hint">← Clientes</a></p><h1>${esc(c.name)}</h1><p class="sub">${c.phone?esc(c.phone)+' · ':''}Agente${(c.agentIds||[]).length>1?'s':''}: ${(c.agentIds||[]).map(uname).join(', ')||'—'} · Unidade ${rs(c.unitBRL||0)} / ${mc(c.unitUSD||0,'USD')} · Telegram ${c.tg?.chat?'conectado':'não conectado'}</p>
-   <div class="acts">${[['aporte','+ Aporte'],['deposito','+ Depósito'],['saque','+ Saque'],['custo','+ Custo'],['retirada','+ Devolução'],['ajuste','+ Ajuste']].map(([k,n])=>`<button class="btn sm" data-led="${k}">${n}</button>`).join('')}<button class="btn sm pri" id="nacc">+ Conta</button></div>
+   <div class="acts">${[['aporte','+ Aporte'],['deposito','+ Depósito'],['saque','+ Saque'],['custo','+ Custo'],['retirada','+ Devolução'],...(isA()?[['ajuste','Corrigir saldo']]:[])].map(([k,n])=>`<button class="btn sm" data-led="${k}">${n}</button>`).join('')}<button class="btn sm pri" id="nacc">+ Conta</button><button class="btn sm" id="crep">Resumo do mês</button></div>
    ${finKPIs(f,true)}
    <div class="sec"><h2>Contas</h2></div>${accTable(Object.keys(f.acc).map(ACC).filter(Boolean),false,cid)}
    <div class="sec"><h2>Extrato</h2><span class="hint">mais recente primeiro</span></div>${extratoTable(cid,true)}
    <div class="sec"><h2>Apostas</h2></div>${allocTableC(cid)}`;
-  $$('[data-led]').forEach(b=>b.onclick=()=>{const t=b.dataset.led;if(t==='saque'||t==='ajuste'){pickAcc(cid,id=>t==='saque'?saqueModal(id):ledModal(cid,'ajuste',id));return}ledModal(cid,t)});$('#nacc').onclick=()=>accModal(null,[cid])}
+  $$('[data-led]').forEach(b=>b.onclick=()=>{const t=b.dataset.led;if(t==='saque'||t==='ajuste'){pickAcc(cid,id=>t==='saque'?saqueModal(id):saldoModal(id));return}ledModal(cid,t)});$('#nacc').onclick=()=>accModal(null,[cid]);$('#crep').onclick=()=>reportModal(cid)}
 function pickAcc(cid,fn){const accs=D.accounts.filter(a=>accClients(a).includes(cid));if(!accs.length){toast('Cadastre uma conta primeiro');return}if(accs.length===1){fn(accs[0].id);return}
   openModal(`<div class="mh"><h2>Qual conta?</h2><button class="btn ghost" data-close>Fechar</button></div>${accs.map(a=>`<button class="btn" style="width:100%;margin-bottom:8px;justify-content:space-between" data-pk="${a.id}"><span>${esc(accName(a))}</span><span class="hint">${a.status==='encerrada'?'encerrada':mc(AF[a.id]?.saldo||0,accCur(a))}</span></button>`).join('')}`);
   $$('[data-pk]').forEach(b=>b.onclick=()=>{closeModal();fn(b.dataset.pk)})}
@@ -59,7 +59,7 @@ function allocTableC(cid){const L=D.allocs.filter(a=>(a.clientIds||[a.clientId])
 /* ---- lançamentos do cliente (aporte, devolução, depósito, custo) e ajuste de conta ---- */
 function ledModal(cid,type,accId){const c=U(cid);const accs=D.accounts.filter(a=>accClients(a).includes(cid)&&(a.status!=='encerrada'||type==='ajuste'));
   const myPh=myPhones();
-  const TT={aporte:'Aporte do cliente',retirada:'Devolução ao cliente',deposito:'Depósito na casa',custo:'Custo',ajuste:'Ajuste de saldo da conta'};
+  const TT={aporte:'Aporte do cliente',retirada:'Devolução ao cliente',deposito:'Depósito na casa',custo:'Custo'};
   openModal(`<div class="mh"><div><h2>Novo lançamento</h2><p class="sub">${esc(c.name)}</p></div><button class="btn ghost" data-close>Fechar</button></div>
    <form id="lf" class="grid">${fld('Tipo',`<select name="type">${opt(Object.entries(TT),type)}</select>`)}
     ${fld('Conta',`<select name="acc">${opt(accs.map(a=>[a.id,accName(a)+' ('+SYM[accCur(a)]+')'+(a.status==='encerrada'?' · encerrada':'')]),accId||accs[0]?.id||'')}</select>`)}
@@ -84,7 +84,8 @@ function ledModal(cid,type,accId){const c=U(cid);const accs=D.accounts.filter(a=
     if(a){v.accountId=a.id;v.clientIds=accClients(a);v.cur=cur}
     if(t==='deposito')v.brl=cur==='USD'?(num(val(f,'brl'))||R2(amt*num(S.usdRate))):amt;
     if(t==='custo'){v.costKind=val(f,'costKind');v.phoneId=ref.startsWith('p:')?ref.slice(2):''}
-    if(await save([{op:'set',c:'ledger',id:nid('l'),v}],TT[t]+' registrado')){closeModal();
+    const ops=[{op:'set',c:'ledger',id:nid('l'),v}];if(t==='custo'&&v.costKind==='Recarga'&&v.phoneId&&PH(v.phoneId)&&(PH(v.phoneId).lastRecharge||'')<v.date)ops.push({op:'update',c:'phones',id:v.phoneId,v:{lastRecharge:v.date}});
+    if(await save(ops,TT[t]+' registrado')){closeModal();
       if(t!=='ajuste'&&wants(c,'extrato'))notify([{chat:c.tg.chat,text:`💰 ${TT[t]}: ${a?mc(amt,cur):rs(amt)}${t==='deposito'&&cur==='USD'?` (${rs(v.brl)})`:''}${a?'\nConta: '+a.house:''}${v.note?'\n'+v.note:''}\nRegistrado por ${ME.name}`}])}}}
 
 /* ---- saque: o site sugere a divisão pelo capital de cada cliente; o agente confirma ou edita ---- */
@@ -124,8 +125,9 @@ function accModal(id,preClients){const a=id?ACC(id):null,p=id?PRIV(id):{};const 
     <div class="wide"><div class="hint" style="font-weight:700">Clientes que usam esta conta</div>${[...new Set([...myClients.map(c=>c.id),...sel])].map(cid=>`<label class="c"><input type="checkbox" name="cl_${cid}" ${sel.has(cid)?'checked':''} ${!myClients.some(c=>c.id===cid)?'disabled':''}> ${esc(uname(cid))}</label>`).join('')||'<p class="hint">Nenhum cliente na sua carteira.</p>'}</div>
     <label class="c wide"><input type="checkbox" name="limited" ${a?.limited?'checked':''}> Conta limitada (continua aberta)</label>
     ${fld('Observações',inp('notes',p.notes),1)}
-    <div class="row wide"><button class="btn pri">Salvar</button>${a?`${a.status!=='encerrada'?'<button type="button" class="btn sm" id="adep">Depositar</button><button type="button" class="btn sm" id="asaq">Sacar</button><button type="button" class="btn sm" id="aaj">Ajustar saldo</button><button type="button" class="btn dng" id="aclose">Encerrar conta</button>':'<button type="button" class="btn sm" id="asaq">Registrar saque</button>'+(isA()?'<button type="button" class="btn" id="areop">Reabrir conta</button>':'')}`:''}</div></form>
-   <p class="hint">O cliente vê a casa e o saldo das contas dele. Titular, CPF, e-mail, nascimento e celular ficam visíveis só para agentes e administradores. Dá para salvar com campos vazios; a conta fica marcada em vermelho até completar.</p>`);
+    <div class="row wide"><button class="btn pri">Salvar</button>${a?`${a.status!=='encerrada'?'<button type="button" class="btn sm" id="adep">Depositar</button><button type="button" class="btn sm" id="asaq">Sacar</button>'+(isA()?'<button type="button" class="btn sm" id="aaj">Corrigir saldo</button>':'')+'<button type="button" class="btn dng" id="aclose">Encerrar conta</button>':'<button type="button" class="btn sm" id="asaq">Registrar saque</button>'+(isA()?'<button type="button" class="btn" id="areop">Reabrir conta</button>':'')}`:''}</div></form>
+   <p class="hint">O cliente vê a casa e o saldo das contas dele. Titular, CPF, e-mail, nascimento e celular ficam visíveis só para agentes e administradores. Dá para salvar com campos vazios; a conta fica marcada em vermelho até completar.</p>
+   ${a?`<h3 style="margin-top:16px">Histórico da conta</h3>${accHistory(a)}`:''}`);
   const f=$('#af');
   f.querySelector('[name=cpf]').addEventListener('input',e=>{e.target.value=fmtCPF(e.target.value)});
   $('#aph').addEventListener('change',async e=>{const c=e.target.closest('[data-ap]');if(!c)return;
@@ -142,9 +144,29 @@ function accModal(id,preClients){const a=id?ACC(id):null,p=id?PRIV(id):{};const 
     if(a&&JSON.stringify(accClients(a).slice().sort())!==JSON.stringify(ids.slice().sort())){for(const l of D.ledger.filter(l=>l.accountId===aid))ops.push({op:'update',c:'ledger',id:l.id,v:{clientIds:ids,agentIds:ags}});for(const x of D.allocs.filter(x=>x.accountId===aid))ops.push({op:'update',c:'allocs',id:x.id,v:{clientIds:ids,agentIds:ags}})}
     if(await save(ops,a?'Conta atualizada':'Conta criada'))closeModal()};
   $('#adep')?.addEventListener('click',()=>{const ids=accClients(a);if(ids.length===1)ledModal(ids[0],'deposito',id);else{openModal(`<div class="mh"><h2>Depósito de qual cliente?</h2><button class="btn ghost" data-close>Fechar</button></div>${ids.map(c=>`<button class="btn" style="width:100%;margin-bottom:8px" data-dc="${c}">${esc(uname(c))}</button>`).join('')}`);$$('[data-dc]').forEach(b=>b.onclick=()=>ledModal(b.dataset.dc,'deposito',id))}});
-  $('#asaq')?.addEventListener('click',()=>saqueModal(id));$('#aaj')?.addEventListener('click',()=>ledModal(accClients(a)[0],'ajuste',id));
+  $('#asaq')?.addEventListener('click',()=>saqueModal(id));$('#aaj')?.addEventListener('click',()=>saldoModal(id));
   $('#areop')?.addEventListener('click',async()=>{if(await save([{op:'update',c:'accounts',id,v:{status:'ativa',closedAt:null,closeWhy:''}}],'Conta reaberta'))closeModal()});
   $('#aclose')?.addEventListener('click',()=>closeAccModal(id))}
+/* histórico de movimentos da conta (depósitos, saques, correções com motivo, encerramento) */
+function accHistory(a){const cur=accCur(a);const E=[];
+  for(const l of D.ledger.filter(l=>l.accountId===a.id)){const T={deposito:'Depósito',saque:'Saque',ajuste:'Correção de saldo',perda:'Prejuízo no encerramento'}[l.type];if(!T)continue;
+    E.push({t:ledT(l),txt:T+(l.type!=='ajuste'&&accClients(a).length>1?' · '+uname(l.clientId):''),v:l.type==='perda'?'−'+rs(l.amount):l.type==='ajuste'?mcs(l.amount,cur):(l.type==='saque'?'−':'+')+mc(l.amount,cur),note:[l.type==='ajuste'&&l.prev!=null?`${mc(l.prev,cur)} → ${mc(num(l.prev)+num(l.amount),cur)}`:'',l.note].filter(Boolean).join(' · '),by:l.by,void:l.void})}
+  if(a.createdAt)E.push({t:a.createdAt,txt:'Conta criada',v:'',by:a.by});if(a.status==='encerrada')E.push({t:a.closedAt,txt:'Conta encerrada'+(a.closeWhy?' · '+a.closeWhy:''),v:'',by:a.closedBy});
+  E.sort((x,y)=>y.t-x.t);
+  return E.length?`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Data</th><th data-r="t">Movimento</th><th class="n" data-r="a">Valor</th></tr></thead><tbody>${E.map(e=>`<tr class="${e.void?'void':''}"><td>${dtBR(e.t)}</td><td><b>${esc(e.txt)}</b>${e.note?`<div class="hint">${esc(e.note)}</div>`:''}<div class="hint">por ${esc(uname(e.by)||'—')}${e.void?' · estornado':''}</div></td><td class="n">${esc(e.v)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">Nenhum movimento ainda.</p>'}
+/* correção de saldo: só administrador, com motivo obrigatório (fica no histórico da conta) */
+function saldoModal(id){if(!isA())return;const a=ACC(id),x=AF[id],cur=accCur(a);
+  openModal(`<div class="mh"><div><h2>Corrigir saldo</h2><p class="sub">${esc(accName(a))} · ${esc(accWho(a))}</p></div><button class="btn ghost" data-close>Fechar</button></div>
+   <div class="kp">${kpi('Saldo livre no site',mc(x.saldo,cur))}${kpi('Em jogo',mc(x.emJogo,cur))}</div>
+   <form id="sf" class="grid">${fld(`Saldo livre que a casa mostra (${SYM[cur]})`,inp('real','','num','required'))}${fld('Diferença','<b id="sdiff" style="display:block;padding:12px 0">—</b>')}
+    ${fld('Motivo (obrigatório)',`<textarea name="why" required placeholder="ex.: bônus da casa creditado; taxa de saque; aposta anulada pela casa"></textarea>`,1)}
+    <div class="row wide"><button class="btn pri">Corrigir saldo</button></div></form>
+   <p class="hint">A diferença entra como correção na conta, com o seu nome e o motivo, no histórico da conta. Não apaga nada.</p>`);
+  const f=$('#sf');const diff=()=>R2(num(val(f,'real'))-x.saldo);
+  f.querySelector('[name=real]').oninput=()=>{const d=diff();$('#sdiff').textContent=val(f,'real')===''?'—':mcs(d,cur);$('#sdiff').className=cls(d)};
+  f.onsubmit=async e=>{e.preventDefault();const d=diff(),why=val(f,'why');if(!why){toast('Escreva o motivo');return}if(Math.abs(d)<0.005){toast('O saldo já está igual');return}
+    const ids=accClients(a);const v={type:'ajuste',clientId:ids[0],clientIds:ids,agentIds:a.agentIds||[],accountId:id,cur,amount:d,prev:R2(x.saldo),note:why,date:today(),time:new Date().toTimeString().slice(0,5),by:ME.id,createdAt:Date.now()};
+    if(await save([{op:'set',c:'ledger',id:nid('l'),v}],'Saldo corrigido'))accModal(id)}}
 /* encerramento: o capital que não voltou vira prejuízo; o agente decide quanto é de cada cliente (em R$) */
 function closeAccModal(id){const a=ACC(id),x=AF[id],cur=accCur(a),ids=accClients(a);
   const sugg=cid=>{const c=x.cl[cid]||{cap:0,dep:0,depBRL:0};return R2(c.dep>0?c.cap*c.depBRL/c.dep:c.cap*rateOf(cur,S))};
@@ -179,8 +201,13 @@ const myPhones=()=>D.phones.filter(z=>isA()||z.agentId===ME.id);
 /* campos que faltam: não bloqueia salvar (conta e celular nascem em momentos diferentes), só avisa em vermelho */
 function accMissing(a){const p=PRIV(a.id);const m=[];if(!p.owner)m.push('nome');if(!p.cpf)m.push('CPF');if(!p.email)m.push('e-mail');if(!p.birth)m.push('nascimento');
   if(a.status!=='encerrada'&&!phIds(p).some(id=>PH(id)))m.push('celular');return m}
+/* recarga: o chip pré-pago precisa de recarga a cada 30 dias */
+function rechargeInfo(z){if(z.active===false)return null;if(!z.lastRecharge)return{lvl:'bad',txt:'sem data da última recarga'};
+  const days=Math.round((Date.parse(today()+'T12:00')-Date.parse(z.lastRecharge+'T12:00'))/864e5),left=30-days;
+  return left<0?{lvl:'bad',txt:`recarga vencida há ${-left} dia${left===-1?'':'s'}`}:left<=5?{lvl:'warn',txt:left?`recarga vence em ${left} dia${left===1?'':'s'}`:'recarga vence hoje'}:{lvl:'ok',txt:`recarga em dia (vence ${dBR(addDays(z.lastRecharge,30))})`}}
 function phMissing(z){const m=[];if(!z.desc)m.push('descrição');if(!z.carrier)m.push('operadora');if(!z.number)m.push('número do chip');
   if(z.active!==false&&!phAccs(z.id).some(a=>a.status!=='encerrada'))m.push('contas');return m}
+const phAlert=z=>{const ri=rechargeInfo(z);return phMissing(z).length||ri?.lvl==='bad'};
 const missTag=m=>m.length?`<span class="tag t-bad" title="Falta: ${esc(m.join(', '))}">falta ${esc(m.join(', '))}</span>`:'';
 const fmtCPF=v=>{const d=String(v||'').replace(/\D/g,'').slice(0,11);return d.length<4?d:d.length<7?d.slice(0,3)+'.'+d.slice(3):d.length<10?d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6):d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6,9)+'-'+d.slice(9)};
 function cpfOk(v){const d=String(v||'').replace(/\D/g,'');if(d.length!==11||/^(\d)\1+$/.test(d))return false;
@@ -193,9 +220,10 @@ function vAparelhos(){const all=myPhones();
   const draw=()=>{const q=nz(PF.q);const L=all.filter(z=>(PF.st==='all'||(PF.st==='on')===(z.active!==false))&&(!q||nz([z.name,z.desc,z.number,z.carrier,...phAccs(z.id).map(a=>accWho(a)+' '+accName(a)+' '+(PRIV(a.id).owner||''))].join(' ')).includes(q)))
       .sort((a,b)=>(a.active===false)-(b.active===false)||String(a.name||'').localeCompare(String(b.name||''),'pt',{numeric:true}));
     $('#pl').innerHTML=L.length?`<div class="phg">${L.map(z=>{const ac=phAccs(z.id).filter(a=>a.status!=='encerrada'),m=phMissing(z);
-      return`<div class="phc click ${z.active===false?'off':''} ${m.length?'miss':''}" data-ph="${z.id}"><div class="phh"><b>📱 ${esc(z.name||'Celular')}</b>${z.active===false?'<span class="tag t-done">inativo</span>':'<span class="tag t-ok">ativo</span>'}</div>
+      return`<div class="phc click ${z.active===false?'off':''} ${phAlert(z)?'miss':''}" data-ph="${z.id}"><div class="phh"><b>📱 ${esc(z.name||'Celular')}</b>${z.active===false?'<span class="tag t-done">inativo</span>':'<span class="tag t-ok">ativo</span>'}</div>
         <div class="hint">${esc([z.carrier,z.number].filter(Boolean).join(' · ')||'sem chip')}${isA()?' · '+esc(uname(z.agentId)):''}</div>${z.desc?`<div class="hint">${esc(z.desc)}</div>`:''}
         ${ac.length?`<div class="phacc">${ac.map(a=>`<div>${esc(accName(a))} <span class="hint">· ${esc(accWho(a))}${PRIV(a.id).owner?' · '+esc(PRIV(a.id).owner):''}</span>${phIds(PRIV(a.id)).length>1?' <span class="tag t-warn">também em outro</span>':''}</div>`).join('')}</div>`:'<div class="hint" style="margin-top:6px">Nenhuma conta aberta.</div>'}
+        ${(()=>{const ri=rechargeInfo(z);return ri?`<div class="rch ${ri.lvl}">🔋 ${esc(ri.txt)}</div>`:''})()}
         ${m.length?`<div class="missl">Falta: ${esc(m.join(', '))}</div>`:''}</div>`}).join('')}</div>`:'<div class="empty">Nenhum celular aqui.</div>'};
   $('#pq').oninput=e=>{PF.q=e.target.value;draw()};$('#ps').onchange=e=>{PF.st=e.target.value;draw()};draw();
   $('#np').onclick=()=>phoneModal();
@@ -208,14 +236,16 @@ function phoneModal(id,pre){const z=id?PH(id):{active:true,...(pre||{})};const a
     return[...L,...extra].map(a=>{const others=phIds(PRIV(a.id)).filter(x=>x!==id&&PH(x));return`<label class="c"><input type="checkbox" data-pa="${a.id}" ${pick.has(a.id)?'checked':''}> ${esc(accName(a))} <span class="hint">· ${esc(accWho(a))}${PRIV(a.id).owner?' · '+esc(PRIV(a.id).owner):''}</span>${others.length?` <span class="tag t-warn">já no ${esc(others.map(x=>PH(x).name||'outro').join(', '))}</span>`:''}</label>`}).join('')||'<p class="hint">Nenhuma conta aberta para ligar.</p>'};
   openModal(`<div class="mh"><div><h2>${id?'📱 '+esc(z.name||'Celular'):'Novo celular'}</h2>${id?`<p class="sub">${esc([z.carrier,z.number].filter(Boolean).join(' · '))}</p>`:''}</div><button class="btn ghost" data-close>Fechar</button></div>
    ${id&&phMissing(z).length?`<div class="alert bad">Falta preencher: ${esc(phMissing(z).join(', '))}</div>`:''}
+   ${id?(()=>{const ri=rechargeInfo(z);return ri?`<div class="rch ${ri.lvl}" style="margin-bottom:10px">🔋 ${esc(ri.txt)}</div>`:''})():''}
    <form id="pf" class="grid">${fld('Nome (ex.: Cel 03)',inp('name',z.name||z.nick,'text','required'))}
     ${fld('Operadora do chip',`<select name="carrier">${opt([['','—'],...CARRIERS.map(c=>[c,c])],z.carrier||'')}</select>`)}
     ${fld('Número do chip',inp('number',z.number,'tel'))}
+    ${fld('Última recarga do chip',inp('lastRecharge',z.lastRecharge,'date'))}
     ${isA()?fld('Agente responsável',`<select name="agentId">${opt([['','—'],...agents.map(u=>[u.id,u.name])],owner)}</select>`):''}
     ${fld('Descrição (modelo, onde fica, cor…)',inp('desc',z.desc),1)}
     <label class="c wide"><input type="checkbox" name="active" ${z.active!==false?'checked':''}> Celular ativo (em uso)</label>
     <div class="wide"><div class="hint" style="font-weight:700;margin-bottom:4px">Contas neste celular</div><div id="pacc">${accRows()}</div></div>
-    <div class="row wide"><button class="btn pri">Salvar</button>${id&&z.active!==false?'<button type="button" class="btn" id="prep">Substituir celular…</button>':''}${id&&isA()?'<button type="button" class="btn dng" id="pdel">Excluir</button>':''}</div></form>
+    <div class="row wide"><button class="btn pri">Salvar</button>${id?'<button type="button" class="btn" id="pcost">+ Recarga / custo</button>':''}${id&&z.active!==false?'<button type="button" class="btn" id="prep">Substituir celular…</button>':''}${id&&isA()?'<button type="button" class="btn dng" id="pdel">Excluir</button>':''}</div></form>
    <p class="hint">Uma conta pode estar em mais de um celular; o site só pede confirmação.</p>`);
   const f=$('#pf');
   f.querySelector('[name=number]').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'').slice(0,11);e.target.value=d.length>6?`${d.slice(0,2)} ${d.slice(2,d.length-4)}-${d.slice(-4)}`:d});
@@ -227,14 +257,29 @@ function phoneModal(id,pre){const z=id?PH(id):{active:true,...(pre||{})};const a
   f.onsubmit=async e=>{e.preventDefault();const pid=id||nid('p');let active=!!val(f,'active');
     if(isA())owner=val(f,'agentId');if(!owner){toast('Escolha o agente responsável');return}
     if(z.active!==false&&!active&&pick.size&&await ask({title:'Celular inativo',msg:`Ele ainda tem ${pick.size} conta${pick.size>1?'s':''}. Soltar essas contas deste celular?`,ok:'Soltar as contas'}))pick.clear();
-    const v={name:val(f,'name'),carrier:val(f,'carrier'),number:val(f,'number'),desc:val(f,'desc'),active,agentId:owner};if(!id){v.createdAt=Date.now();v.by=ME.id}
+    const v={name:val(f,'name'),carrier:val(f,'carrier'),number:val(f,'number'),lastRecharge:val(f,'lastRecharge'),desc:val(f,'desc'),active,agentId:owner};if(!id){v.createdAt=Date.now();v.by=ME.id}
     const ops=[{op:id?'update':'set',c:'phones',id:pid,v}];
     for(const aid of new Set([...cur,...pick])){const has=pick.has(aid);if(has===cur.has(aid))continue;const ids=phIds(PRIV(aid)).filter(x=>x!==pid);if(has)ids.push(pid);ops.push({op:'update',c:'accpriv',id:aid,v:{phoneIds:ids,phoneId:ids[0]||''}})}
     if(await save(ops,id?'Celular atualizado':'Celular cadastrado'))closeModal()};
-  $('#prep')?.addEventListener('click',()=>replaceModal(id));
+  $('#prep')?.addEventListener('click',()=>replaceModal(id));$('#pcost')?.addEventListener('click',()=>phoneCostModal(id));
   $('#pdel')?.addEventListener('click',async()=>{if(!await ask({title:'Excluir celular?',msg:'As contas ligadas a ele ficam sem este celular. Para guardar o histórico, prefira inativar.',ok:'Excluir',danger:true}))return;
     const ops=[{op:'del',c:'phones',id}];for(const a of phAccs(id)){const ids=phIds(PRIV(a.id)).filter(x=>x!==id);ops.push({op:'update',c:'accpriv',id:a.id,v:{phoneIds:ids,phoneId:ids[0]||''}})}
     if(await save(ops,'Celular excluído'))closeModal()})}
+/* custo do celular (recarga, compra do aparelho, chip): vai para o extrato dos clientes escolhidos, dividido igual */
+function phoneCostModal(id){const z=PH(id);const linked=[...new Set(phAccs(id).filter(a=>a.status!=='encerrada').flatMap(accClients))];
+  const pool=clients().filter(c=>isA()||(c.agentIds||[]).includes(ME.id));const list=[...new Set([...linked,...pool.map(c=>c.id)])];
+  openModal(`<div class="mh"><div><h2>Custo · ${esc(z.name||'celular')}</h2><p class="sub">${esc([z.carrier,z.number].filter(Boolean).join(' · '))}</p></div><button class="btn ghost" data-close>Fechar</button></div>
+   <form id="cf2" class="grid">${fld('Tipo',`<select name="kind">${opt(['Recarga','Celular','Chip','Outro'],'Recarga')}</select>`)}${fld('Valor total (R$)',inp('amount','','num','required'))}${fld('Data',inp('date',today(),'date'))}${fld('Observação',inp('note',''))}
+    <div class="wide"><div class="hint" style="font-weight:700;margin-bottom:4px">Cobrar de (dividido igual)</div>${list.map(cid=>`<label class="c"><input type="checkbox" data-cc="${cid}" ${linked.includes(cid)||(!linked.length&&list.length===1)?'checked':''}> ${esc(uname(cid))}${linked.includes(cid)?' <span class="hint">· tem conta neste celular</span>':''}</label>`).join('')||'<p class="hint">Nenhum cliente.</p>'}<p class="hint" id="ccsplit"></p></div>
+    <div class="row wide"><button class="btn pri">Registrar</button></div></form>
+   <p class="hint">Entra no extrato de cada cliente como "Custo · Recarga" (ou Celular/Chip). Recarga atualiza a data da última recarga deste celular.</p>`);
+  const f=$('#cf2');const sel=()=>$$('[data-cc]').filter(x=>x.checked).map(x=>x.dataset.cc);
+  const upd=()=>{const n=sel().length,v=num(val(f,'amount'));$('#ccsplit').textContent=n&&v?`${n} cliente${n>1?'s':''} · ${rs(v/n)} para cada`:''};f.addEventListener('input',upd);f.addEventListener('change',upd);
+  f.onsubmit=async e=>{e.preventDefault();const ids=sel(),tot=num(val(f,'amount')),kind=val(f,'kind'),date=val(f,'date')||today();if(!tot||tot<0){toast('Informe o valor');return}if(!ids.length){toast('Escolha de quem cobrar');return}
+    const ops=[];let acc=0;ids.forEach((cid,i)=>{const part=i===ids.length-1?R2(tot-acc):R2(tot/ids.length);acc+=part;
+      ops.push({op:'set',c:'ledger',id:nid('l'),v:{clientId:cid,agentIds:U(cid)?.agentIds||[],type:'custo',costKind:kind,phoneId:id,amount:part,date,time:new Date().toTimeString().slice(0,5),note:[z.name,val(f,'note'),ids.length>1?`total ${rs(tot)} dividido em ${ids.length}`:''].filter(Boolean).join(' · '),by:ME.id,createdAt:Date.now()}})});
+    if(kind==='Recarga'&&(z.lastRecharge||'')<date)ops.push({op:'update',c:'phones',id,v:{lastRecharge:date}});
+    if(await save(ops,'Custo registrado'))phoneModal(id)}}
 /* celular quebrou/trocou: passa todas as contas para outro e inativa o antigo */
 function replaceModal(id){const z=PH(id);const accs=phAccs(id).filter(a=>a.status!=='encerrada');const alt=D.phones.filter(x=>x.id!==id&&x.active!==false&&x.agentId===z.agentId);
   openModal(`<div class="mh"><h2>Substituir ${esc(z.name||'celular')}</h2><button class="btn ghost" data-close>Fechar</button></div>
@@ -254,7 +299,8 @@ let CMP='m';
 function vComissoes(){const evs=[];for(const c of clients())for(const e of FIN[c.id].com)evs.push(e);evs.sort((a,b)=>b.t-a.t);
   const months=[...new Set(evs.map(e=>msDay(e.t).slice(0,7)))].filter(x=>x<today().slice(0,7)).sort().reverse();
   $('#main').innerHTML=`<h1>Comissões</h1><p class="sub">Calculadas a cada saque com lucro novo: 50% do cliente; o resto dividido em três (cada sócio 1/3, agentes do cliente 1/3).</p>
-   <div class="filters" style="margin-top:14px;grid-template-columns:1fr"><select id="cp">${opt([['m','Este mês'],...months.map(x=>['M:'+x,mName(x)]),['all','Todo o período']],CMP)}</select></div><div id="ck"></div><div id="ct"></div>`;
+   <div class="filters" style="margin-top:14px;grid-template-columns:1fr"><select id="cp">${opt([['m','Este mês'],...months.map(x=>['M:'+x,mName(x)]),['all','Todo o período']],CMP)}</select></div><div id="ck"></div><div id="ct"></div><div id="cacerto"></div>`;
+  drawAcerto(evs);
   const draw=()=>{const L=evs.filter(e=>inPer(msDay(e.t),CMP));const tot={};let lucro=0,base=0,cli=0;for(const e of L){lucro+=e.lucro;base+=e.base;cli+=e.cli;for(const k in e.parts)tot[k]=(tot[k]||0)+e.parts[k]}
     const ids=Object.keys(tot).filter(k=>isA()||k===ME.id).sort((a,b)=>(U(a)?.role==='admin'?0:1)-(U(b)?.role==='admin'?0:1));
     $('#ck').innerHTML=`<div class="kp">${isA()?kpi('Lucro sacado',rs(lucro),`${rs(base)} gerou comissão`)+kpi('Parte dos clientes',rs(cli+lucro-base)):''}${ids.map(k=>kpi(isA()?esc(uname(k)):'Sua comissão',rs(tot[k]),isA()?(U(k)?.role==='admin'?'sócio':'agente'):'',''+'',k===ME.id&&isG())).join('')||kpi('Comissões','R$ 0,00','nenhum saque com lucro')}</div>`;
@@ -262,6 +308,24 @@ function vComissoes(){const evs=[];for(const c of clients())for(const e of FIN[c
     $('#ct').innerHTML=L.length?`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Data</th><th data-r="t">Cliente</th><th data-r="nl">Conta</th><th class="n" data-r="a">Lucro do saque</th><th class="n">Recuperou</th><th class="n">Base</th><th class="n">Cliente</th>${cols.map(k=>`<th class="n">${esc(isA()?uname(k):'Você')}</th>`).join('')}</tr></thead><tbody>${L.map(e=>`<tr><td>${dtBR(e.t)}</td><td>${esc(uname(e.cid))}</td><td>${esc(accName(ACC(e.acc)))}</td><td class="n">${rs(e.lucro)}</td><td class="n">${e.rec>0.004?rs(e.rec):'—'}</td><td class="n">${rs(e.base)}</td><td class="n">${rs(e.cli)}</td>${cols.map(k=>`<td class="n">${e.parts[k]?rs(e.parts[k]):'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nenhum saque com lucro neste período.</div>'};
   $('#cp').onchange=e=>{CMP=e.target.value;draw()};draw()}
 
+/* acerto: comissão gerada (desde o início) − pagamentos registrados = a pagar */
+function drawAcerto(evs){const gen={};for(const e of evs)for(const k in e.parts)gen[k]=(gen[k]||0)+e.parts[k];
+  const P=(D.payouts||[]).filter(x=>!x.void&&(isA()||x.to===ME.id));const paid={};for(const x of P)paid[x.to]=(paid[x.to]||0)+num(x.amount);
+  const ids=[...new Set([...Object.keys(gen),...Object.keys(paid),...D.users.filter(u=>u.role==='admin'&&u.active!==false||u.role==='agent').map(u=>u.id)])].filter(k=>(isA()||k===ME.id)&&U(k)&&(gen[k]||paid[k]||U(k).active!==false))
+    .sort((a,b)=>(U(a)?.role==='admin'?0:1)-(U(b)?.role==='admin'?0:1)||uname(a).localeCompare(uname(b)));
+  const box=$('#cacerto');if(!box)return;
+  box.innerHTML=`<div class="sec"><h2>Acerto</h2><span class="sub">desde o início</span></div>
+   <div class="scroll"><table class="rows"><thead><tr><th data-r="t">${isA()?'Pessoa':'Você'}</th><th class="n">Gerado</th><th class="n">Pago</th><th class="n" data-r="a">A receber</th>${isA()?'<th></th>':''}</tr></thead><tbody>${ids.map(k=>{const g=gen[k]||0,pg=paid[k]||0,ab=R2(g-pg);
+     return`<tr><td><b>${esc(uname(k))}</b><div class="hint">${U(k).role==='admin'?'sócio':'agente'}</div></td><td class="n">${rs(g)}</td><td class="n">${rs(pg)}</td><td class="n ${ab>0.004?'pos':ab<-0.004?'neg':''}"><b>${ab<-0.004?'−':''}${rs(ab)}</b></td>${isA()?`<td class="n"><button class="btn sm" data-pay="${k}" ${ab>0.004?'':''}>Registrar pagamento</button></td>`:''}</tr>`}).join('')}</tbody></table></div>
+   ${P.length?`<h3 style="margin-top:14px">Pagamentos</h3><div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Data</th><th data-r="t">Para</th><th data-r="nl">Obs.</th><th class="n" data-r="a">Valor</th>${isA()?'<th></th>':''}</tr></thead><tbody>${[...(D.payouts||[]).filter(x=>isA()||x.to===ME.id)].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.createdAt-a.createdAt).map(x=>`<tr class="${x.void?'void':''}"><td>${dBR(x.date)}</td><td><b>${esc(uname(x.to))}</b><div class="hint">por ${esc(uname(x.by))}${x.void?' · estornado: '+esc(x.voidWhy||''):''}</div></td><td class="hint">${esc(x.note||'')}</td><td class="n">${rs(x.amount)}</td>${isA()?`<td class="n">${x.void?'':`<button class="btn sm ghost" data-pvoid="${x.id}">Estornar</button>`}</td>`:''}</tr>`).join('')}</tbody></table></div>`:''}`;
+  $$('[data-pay]').forEach(b=>b.onclick=()=>payModal(b.dataset.pay,R2((gen[b.dataset.pay]||0)-(paid[b.dataset.pay]||0))));
+  $$('[data-pvoid]').forEach(b=>b.onclick=async()=>{const why=await ask({title:'Estornar pagamento',msg:'O pagamento continua na lista, riscado.',input:true,placeholder:'motivo',ok:'Estornar',danger:true});if(why===null)return;
+    await save([{op:'update',c:'payouts',id:b.dataset.pvoid,v:{void:true,voidWhy:why,voidBy:ME.id,voidAt:Date.now()}}],'Pagamento estornado')})}
+function payModal(to,due){openModal(`<div class="mh"><div><h2>Pagamento de comissão</h2><p class="sub">${esc(uname(to))} · a receber ${rs(due)}</p></div><button class="btn ghost" data-close>Fechar</button></div>
+   <form id="pyf" class="grid">${fld('Valor (R$)',inp('amount',due>0?String(due).replace('.',','):'','num','required'))}${fld('Data',inp('date',today(),'date'))}${fld('Observação (ex.: Pix, referente a novembro)',inp('note',''),1)}
+    <div class="row wide"><button class="btn pri">Registrar pagamento</button></div></form>`);
+  $('#pyf').onsubmit=async e=>{e.preventDefault();const f=$('#pyf'),v=num(val(f,'amount'));if(!v||v<0){toast('Informe o valor');return}
+    if(await save([{op:'set',c:'payouts',id:nid('y'),v:{to,amount:v,date:val(f,'date')||today(),note:val(f,'note'),by:ME.id,createdAt:Date.now()}}],'Pagamento registrado')){closeModal();if(route().v==='comissoes')render()}}}
 /* ---- equipe (admin) ---- */
 function vEquipe(){const L=[...D.users].sort((a,b)=>({admin:0,agent:1,client:2}[a.role]-{admin:0,agent:1,client:2}[b.role])||a.name.localeCompare(b.name));
   $('#main').innerHTML=`<div class="sec" style="margin-top:0"><h1>Equipe e clientes</h1><button class="btn pri" id="nu">+ Novo usuário</button></div><p class="sub">Cada pessoa entra com usuário e senha. Administradores lançam apostas; agentes cuidam dos clientes e das contas; clientes só acompanham.</p>
@@ -304,32 +368,34 @@ function vAjustes(){const H=houses();$('#main').innerHTML=`<h1>Ajustes</h1><form
    ${fld('Endereço do serviço do Telegram',inp('worker',S.worker,'url'),1)}${fld('Usuário do bot (sem @)',inp('bot',S.bot))}</div>
    <p class="hint">A cotação converte para R$ o dinheiro que está dentro das contas em dólar. Saques entram pelo valor real em R$ informado pelo agente.</p>
    <div class="row" style="margin-top:12px"><button class="btn pri">Salvar ajustes</button></div></form>
-   <div class="card"><h2>Zerar dados</h2><p class="sub">Para recomeçar depois de testes. Usuários (clientes, agentes, administradores), Telegram e ajustes são mantidos. Antes de apagar, o site baixa uma cópia de segurança.</p>
+   ${isRafael()?`<div class="card"><h2>Zerar dados</h2><p class="sub">Para recomeçar depois de testes. Usuários (clientes, agentes, administradores), Telegram e ajustes são mantidos. Antes de apagar, o site baixa uma cópia de segurança.</p>
     <label class="c"><input type="checkbox" id="rz_b" checked> Apostas e valores por cliente (${D.bets.length} apostas)</label>
-    <label class="c"><input type="checkbox" id="rz_a" checked> Contas nas casas e extratos (${D.accounts.length} contas, ${D.ledger.length} lançamentos)</label>
+    <label class="c"><input type="checkbox" id="rz_a" checked> Contas nas casas, extratos e pagamentos de comissão (${D.accounts.length} contas, ${D.ledger.length} lançamentos)</label>
     <label class="c"><input type="checkbox" id="rz_p"> Celulares e chips (${D.phones.length+D.chips.length})</label>
-    <div class="row" style="margin-top:10px"><button class="btn dng" id="rz">Zerar dados…</button></div></div>
-   <div class="card"><h2>Cópia de segurança</h2><p class="sub">Baixa tudo (usuários, apostas, contas, extratos) num arquivo. Guarde de vez em quando.</p><button class="btn" id="bk">Baixar cópia (JSON)</button></div>`;
+    <div class="row" style="margin-top:10px"><button class="btn dng" id="rz">Zerar dados…</button></div></div>`:''}
+   <div class="card"><h2>Cópia de segurança</h2><p class="sub">Baixa tudo (usuários, apostas, contas, extratos) num arquivo. Toda semana, quando o login rafael abre o site, a cópia é feita sozinha: baixa o arquivo e guarda uma cópia no banco${S.lastBackup?` · última: ${dtBR(num(S.lastBackup))}`:''}.</p><button class="btn" id="bk">Baixar cópia (JSON)</button></div>`;
   const f=$('#sf');
   $('#addh').onclick=()=>{const n=$$('[data-hn]').length;$('#hl2').insertAdjacentHTML('beforeend',`<div class="row" style="flex-wrap:nowrap;margin:6px 0"><input data-hn="${n}" placeholder="Nome da casa" style="flex:2"><select data-hc="${n}" style="flex:1">${opt([['USD','Dólar (US$)'],['BRL','Real (R$)']],'USD')}</select></div>`)};
   f.onsubmit=async e=>{e.preventDefault();const hs=$$('[data-hn]').map(x=>({name:x.value.trim(),cur:$(`[data-hc="${x.dataset.hn}"]`).value})).filter(h=>h.name);
     const v={houses:hs,book:val(f,'book'),usdRate:num(val(f,'usdRate'))||5,unitBRL:num(val(f,'unitBRL')),unitUSD:num(val(f,'unitUSD')),worker:val(f,'worker'),bot:val(f,'bot').replace(/^@/,'')};
     const ops=[{op:'set',c:'meta',id:'settings',v,merge:true}];for(const a of D.accounts){const c=(hs.find(h=>sameHouse(h.name,a.house))||{}).cur;if(c&&a.cur!==c)ops.push({op:'update',c:'accounts',id:a.id,v:{cur:c}})}
     await save(ops,'Ajustes salvos')};
-  $('#rz').onclick=async()=>{const sel={bets:$('#rz_b').checked,acc:$('#rz_a').checked,ph:$('#rz_p').checked};
-    const cols=[...(sel.bets?['bets','allocs']:[]),...(sel.acc?['accounts','accpriv','ledger']:[]),...(sel.ph?['phones','chips']:[])];
+  if($('#rz'))$('#rz').onclick=async()=>{if(!isRafael())return;const sel={bets:$('#rz_b').checked,acc:$('#rz_a').checked,ph:$('#rz_p').checked};
+    const cols=[...(sel.bets?['bets','allocs']:[]),...(sel.acc?['accounts','accpriv','ledger','payouts']:[]),...(sel.ph?['phones','chips']:[])];
     if(!cols.length){toast('Marque o que quer apagar');return}
     const n=cols.reduce((t,c)=>t+D[c].length,0);
-    if(!await ask({title:'Zerar dados',msg:`Isso apaga ${n} registros para sempre. Usuários ficam. Uma cópia de segurança será baixada antes.`,need:'ZERAR',placeholder:'Digite ZERAR',ok:'Zerar',danger:true})){toast('Nada foi apagado');return}
+    if(!await ask({title:'Zerar dados',msg:`Isso apaga ${n} registros para sempre. Usuários ficam. Uma cópia de segurança será baixada antes.`,need:'ZERAR',placeholder:'Digite ZERAR',ok:'Continuar',danger:true})){toast('Nada foi apagado');return}
+    if(!await ask({title:'Segunda confirmação',msg:`Última chance: ${n} registros vão ser apagados e não dá para desfazer (só restaurando a cópia de segurança). Confirma?`,need:'APAGAR',placeholder:'Digite APAGAR',ok:'Apagar de vez',danger:true})){toast('Nada foi apagado');return}
     $('#bk').click();const ops=[];for(const c of cols)for(const x of D[c])ops.push({op:'del',c,id:x.id});
     $('#rz').disabled=true;for(let i=0;i<ops.length;i+=400){if(!await save(ops.slice(i,i+400))){$('#rz').disabled=false;return}}
     toast(`Pronto: ${n} registros apagados`);vAjustes()};
-  $('#bk').onclick=()=>{const blob=new Blob([JSON.stringify({at:new Date().toISOString(),S,...D},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`mesa-backup-${today()}.json`;a.click()}}
+  $('#bk').onclick=()=>{const blob=new Blob([backupJSON()],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`mesa-backup-${today()}.json`;a.click()}}
 
 /* ================= CLIENTE ================= */
 function vInicio(){const f=FIN[ME.id];if(!f){$('#main').innerHTML='<div class="empty">Carregando…</div>';return}
   const open=Object.values(f.acc).filter(a=>a.status!=='encerrada');const pend=visBets().filter(b=>b.result==='pending'&&b.status!=='canceled').length;
   $('#main').innerHTML=`<h1>Olá, ${esc(ME.name.split(' ')[0])}</h1><p class="sub">Seu agente: ${(ME.agentIds||[]).map(uname).join(', ')||'—'}. Tudo aqui é atualizado na hora em que a mesa lança, encerra ou movimenta.</p>
+   <div class="row" style="margin-top:10px"><button class="btn sm" id="irep">📄 Resumo do mês</button><a class="btn sm" href="#hist">Ver resultados</a></div>
    <div style="margin-top:14px">${finKPIs(f,false)}</div>
    <div class="kp">${kpi('Lucro sacado',rs(f.lucroReal))}${kpi('Comissões descontadas',rs(f.comTot))}${f.carry>0.004?kpi('Prejuízo a recuperar',rs(f.carry),'antes de nova comissão','neg'):''}</div>
    <div class="sec"><h2>Suas contas abertas</h2></div>

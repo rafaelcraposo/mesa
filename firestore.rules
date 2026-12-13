@@ -7,6 +7,8 @@ service cloud.firestore {
     function admin() { return signed() && me().role == 'admin'; }
     function agent() { return signed() && me().role == 'agent'; }
     function staff() { return admin() || agent(); }
+    // só o login "rafael" apaga dados em massa (Zerar dados)
+    function rafael() { return admin() && me().username == 'rafael'; }
     function hasMe(list) { return uid() in list; }
     function clientAgents(cid) { return get(/databases/$(db)/documents/users/$(cid)).data.agentIds; }
     function accAgents(aid) { return get(/databases/$(db)/documents/accounts/$(aid)).data.agentIds; }
@@ -36,37 +38,48 @@ service cloud.firestore {
       allow create: if admin() && request.resource.data.at == request.time;
       allow update: if admin() && request.resource.data.at == resource.data.at && request.resource.data.by == resource.data.by;
       // só administrador, pelo "Zerar dados" (Ajustes)
-      allow delete: if admin();
+      allow delete: if rafael();
     }
     match /allocs/{id} {
       allow read: if admin() || (signed() && (hasMe(resource.data.clientIds) || resource.data.clientId == uid() || hasMe(resource.data.agentIds)));
-      allow write: if admin();
+      allow create, update: if admin();
+      allow delete: if rafael();
     }
     match /accounts/{id} {
       allow read: if admin() || (signed() && (hasMe(resource.data.clientIds) || resource.data.clientId == uid() || hasMe(resource.data.agentIds)));
       allow create: if admin() || agentOwns(request.resource.data);
       allow update: if admin() || (agentOwns(resource.data) && agentOwns(request.resource.data));
-      allow delete: if admin();
+      allow delete: if rafael();
     }
     match /accpriv/{id} {
       allow read: if admin() || (agent() && hasMe(resource.data.agentIds));
       allow create: if admin() || agentOwns(request.resource.data);
       allow update: if admin() || (agentOwns(resource.data) && agentOwns(request.resource.data));
-      allow delete: if admin();
+      allow delete: if rafael();
     }
     match /ledger/{id} {
       allow read: if admin() || (signed() && (hasMe(resource.data.clientIds) || resource.data.clientId == uid() || hasMe(resource.data.agentIds)));
-      allow create: if admin() || (agentOwns(request.resource.data) && request.resource.data.by == uid());
+      allow create: if admin() || (agentOwns(request.resource.data) && request.resource.data.by == uid() && request.resource.data.type != 'ajuste');
       // lançamentos não são apagados nem alterados: só estornados (fica registrado quem, quando e por quê)
       allow update: if (admin() || agentOwns(resource.data))
         && (admin() || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['void', 'voidWhy', 'voidBy', 'voidAt']));
       // agentes nunca apagam; só administrador, pelo "Zerar dados" (Ajustes)
-      allow delete: if admin();
+      allow delete: if rafael();
     }
     match /phones/{id} {
       allow read: if admin() || (agent() && resource.data.agentId == uid());
       allow create: if admin() || (agent() && request.resource.data.agentId == uid());
       allow update, delete: if admin() || (agent() && resource.data.agentId == uid() && (request.resource == null || request.resource.data.agentId == uid()));
+    }
+    match /payouts/{id} {
+      allow read: if admin() || (agent() && resource.data.to == uid());
+      allow create: if admin() && request.resource.data.by == uid();
+      allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['void', 'voidWhy', 'voidBy', 'voidAt']);
+      allow delete: if rafael();
+    }
+    match /backups/{id} {
+      allow read, create: if admin();
+      allow update, delete: if false;
     }
     match /chips/{id} {
       allow read: if staff();

@@ -78,10 +78,29 @@ td input.w{width:76px}
 .phc.off{opacity:.6}
 .phh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:16px}
 .phacc{margin-top:8px;border-top:1px solid var(--line);padding-top:8px;display:grid;gap:4px;font-size:14px}
+.rch{margin-top:8px;font-size:13px;font-weight:700}.rch.bad{color:var(--loss)}.rch.warn{color:var(--warn)}.rch.ok{color:var(--mut);font-weight:600}
 .missl{margin-top:8px;color:var(--loss);font-size:13px;font-weight:600}
 .phbar{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}
 .phpill{background:var(--soft);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:600}
 .phpill.none{color:var(--loss);background:color-mix(in srgb,var(--loss) 10%,transparent)}
+.rfil{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px;align-items:center}.rfil>select,.rfil>input{flex:1 1 170px;width:auto;min-width:0}
+.rcus{display:flex;gap:6px;align-items:center;flex:1 1 300px}.rcus input{flex:1}
+.seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}.seg button{border:0;background:none;padding:8px 14px;border-radius:9px;font:700 14px Manrope,system-ui,sans-serif;color:var(--mut);cursor:pointer;min-height:36px}.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.rk{margin-top:10px}
+.evo{background:var(--card);border-radius:14px;padding:12px 12px 8px}.evo svg{width:100%;height:170px;display:block}.evol{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mut);font-weight:600;margin-top:4px}.evol b{font-size:15px}
+.calh{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.calh b{font-size:17px}.calh>span{font-weight:800;margin-left:auto}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cw{font-size:11px;font-weight:700;color:var(--mut);text-align:center;padding:2px 0}
+.cd{background:var(--card);border-radius:10px;min-height:62px;padding:5px 6px;display:flex;flex-direction:column;font-size:12px}.cd span{color:var(--mut);font-weight:700}.cd.has span{color:var(--ink)}.cd b{font-size:13px;font-weight:800;margin-top:auto;white-space:nowrap}.cd i{font-style:normal;font-size:10px;color:var(--mut)}.cd.td{outline:2px solid var(--pri)}
+.dlist{display:grid;gap:6px}.dl{background:var(--card);border-radius:12px;padding:10px 14px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}.dl>b{grid-row:span 2;font-size:16px}
+.rbar{height:4px;background:var(--soft);border-radius:4px;margin-top:5px;max-width:220px}.rbar i{display:block;height:100%;border-radius:4px;background:var(--win)}.rbar i.neg{background:var(--loss)}
+.selsm{width:auto;min-height:38px;padding:4px 10px}
+.rkg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}.rkc{background:var(--card);border-radius:14px;padding:12px 14px}.rkc h3{margin:0}.rkt td{padding:6px 4px}
+@media(max-width:600px){.cd{min-height:52px;padding:4px}.cd b{font-size:11px}.cd i{display:none}.kp .big b{font-size:28px}}
+.report h3{margin:18px 0 8px}.rph{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:14px}.rph h2{margin:4px 0 2px;font-size:26px}
+.rpl{font-weight:800;color:var(--pri);display:flex;gap:6px;align-items:center}.rpbig{background:var(--card);border-radius:14px;padding:12px 16px;text-align:right}.rpbig span{display:block;font-size:12px;color:var(--mut);font-weight:700}.rpbig b{font-size:30px;font-weight:800;display:block}.rpbig i{font-style:normal;font-size:13px;font-weight:700}
+.rpbig.pos b{color:var(--win)}.rpbig.neg b{color:var(--loss)}
+@media print{body.printing>*:not(#modal){display:none!important}body.printing #modal{position:static;display:block!important;background:none;padding:0}body.printing #modal>.card{max-width:none;box-shadow:none;max-height:none;overflow:visible;border-radius:0}
+ body.printing .noprint{display:none!important}body.printing{background:#fff}.report .cd{min-height:44px}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .t-warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
 .t-ok{color:var(--pri);background:var(--soft)}
 .pos{color:var(--win)}.neg{color:var(--loss)}
