@@ -49,7 +49,7 @@ function vResultados(){const m=$('#main');const st=isStaff();
     <select id="rsp">${opt([['','Todos os esportes'],...sportsList().map(s=>[s,s])],RF.sport)}</select>
     <select id="rbk">${opt([['','Todas as casas'],...books.map(s=>[s,s])],RF.book)}</select>
     ${st?`<select id="rmk">${opt([['','Todos os mercados'],...markets.map(s=>[s,s])],RF.market)}</select>
-    <select id="rkd">${opt([['','Simples, múltiplas e sistemas'],...Object.entries(KIND)],RF.kind)}</select>
+    <select id="rkd">${opt([['','Todos os tipos'],...Object.entries(KIND)],RF.kind)}</select>
     <select id="rod">${opt([['','Todas as odds'],...ODDR.map(r=>[r[0],'Odd '+r[1]])],RF.oddr)}</select>
     <select id="rcl">${opt([['','Todos os clientes'],...clients().map(c=>[c.id,c.name])],RF.cid)}</select>
     <select id="rac">${opt([['','Todas as contas'],...myAccs.filter(a=>!RF.cid||accClients(a).includes(RF.cid)).map(a=>[a.id,accName(a)])],RF.acc)}</select>

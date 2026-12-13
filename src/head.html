@@ -84,8 +84,8 @@ td input.w{width:76px}
 .phbar{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}
 .phpill{background:var(--soft);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:600}
 .phpill.none{color:var(--loss);background:color-mix(in srgb,var(--loss) 10%,transparent)}
-.rfil{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px;align-items:center}.rfil>select,.rfil>input{flex:1 1 170px;width:auto;min-width:0}
-.rcus{display:flex;gap:6px;align-items:center;flex:1 1 300px}.rcus input{flex:1}
+.rfil{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:14px 0 6px;align-items:stretch}.rfil>select,.rfil>input{width:100%;min-width:0;font-size:12.5px;min-height:38px;padding:0 8px;text-overflow:ellipsis}.rfil>.seg{display:flex;width:100%;min-height:38px}.rfil>.seg button{flex:1;font-size:12.5px;min-height:32px;padding:0 6px}
+.rcus{display:flex;gap:6px;align-items:center;grid-column:span 2;font-size:12.5px}.rcus input{flex:1;font-size:12.5px;min-height:38px}
 .seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}.seg button{border:0;background:none;padding:8px 14px;border-radius:9px;font:700 14px 'Bricolage Grotesque',system-ui,sans-serif;color:var(--mut);cursor:pointer;min-height:36px}.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .rk{margin-top:10px}
 .evo{background:var(--card);border-radius:14px;padding:12px 12px 8px}.evo svg{width:100%;height:170px;display:block}.evol{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mut);font-weight:600;margin-top:4px}.evol b{font-size:15px}
