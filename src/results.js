@@ -78,8 +78,8 @@ function rRes(){const mode=RF.mode,all=rBase(),[from,to]=perRange();const L=all.
   const months=[...new Set(L.map(x=>x.d.slice(0,7)))].sort();
   const calM=RF.cal&&months.includes(RF.cal)?RF.cal:(months[months.length-1]||to.slice(0,7));
   h+=`<div class="sec"><h2>Dia a dia</h2><div class="seg" id="rview"><button data-v="cal" class="${RF.view==='cal'?'on':''}">Calendário</button><button data-v="list" class="${RF.view==='list'?'on':''}">Lista</button></div></div>`;
-  if(RF.view==='cal'){const i=months.indexOf(calM);const M=L.filter(x=>x.d.startsWith(calM)),MA=agg(M);
-    h+=`<div class="calh"><button class="btn sm ghost" id="calp" ${i>0?'':'disabled'}>‹</button><b>${mName(calM)}</b><span class="${cls(vv(MA,mode))}">${mode==='u'?fu(MA.u):brl(MA.pl)}</span><button class="btn sm ghost" id="caln" ${i>=0&&i<months.length-1?'':'disabled'}>›</button></div>${calGrid(calM,days,mode)}`}
+  if(RF.view==='cal'){const i=months.indexOf(calM);
+    h+=`<div class="calh"><button class="btn sm ghost" id="calp" aria-label="Mês anterior" ${i>0?'':'style="visibility:hidden"'}>‹</button><b>${mName(calM)}</b><button class="btn sm ghost" id="caln" aria-label="Próximo mês" ${i>=0&&i<months.length-1?'':'style="visibility:hidden"'}>›</button></div>${calGrid(calM,days,mode)}`}
   else h+=dayList(dk.slice().reverse(),days,mode);
   /* mês a mês */
   if(months.length>1){const byM={};for(const x of L)(byM[x.d.slice(0,7)]=byM[x.d.slice(0,7)]||[]).push(x);

@@ -89,7 +89,7 @@ td input.w{width:76px}
 .seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}.seg button{border:0;background:none;padding:8px 14px;border-radius:9px;font:700 14px 'Bricolage Grotesque',system-ui,sans-serif;color:var(--mut);cursor:pointer;min-height:36px}.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .rk{margin-top:10px}
 .evo{background:var(--card);border-radius:14px;padding:12px 12px 8px}.evo svg{width:100%;height:170px;display:block}.evol{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mut);font-weight:600;margin-top:4px}.evol b{font-size:15px}
-.calh{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.calh b{font-size:17px}.calh>span{font-weight:800;margin-left:auto}
+.calh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 8px}.calh b{font-size:17px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cw{font-size:11px;font-weight:700;color:var(--mut);text-align:center;padding:2px 0}
 .cd{background:var(--card);border-radius:10px;min-height:62px;padding:5px 6px;display:flex;flex-direction:column;font-size:12px}.cd span{color:var(--mut);font-weight:700}.cd.has span{color:var(--ink)}.cd b{font-size:13px;font-weight:800;margin-top:auto;white-space:nowrap}.cd i{font-style:normal;font-size:10px;color:var(--mut)}.cd.td{outline:2px solid var(--pri)}
 .dlist{display:grid;gap:6px}.dl{background:var(--card);border-radius:12px;padding:10px 14px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}.dl>b{grid-row:span 2;font-size:16px}
@@ -437,7 +437,7 @@ const QS=new URLSearchParams(location.search);
 const DEMO=QS.has('demo');
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 /* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
-const BUILD='1797126555';
+const BUILD='1797127180';
 async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
   if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!F&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
 if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
@@ -960,8 +960,8 @@ function rRes(){const mode=RF.mode,all=rBase(),[from,to]=perRange();const L=all.
   const months=[...new Set(L.map(x=>x.d.slice(0,7)))].sort();
   const calM=RF.cal&&months.includes(RF.cal)?RF.cal:(months[months.length-1]||to.slice(0,7));
   h+=`<div class="sec"><h2>Dia a dia</h2><div class="seg" id="rview"><button data-v="cal" class="${RF.view==='cal'?'on':''}">Calendário</button><button data-v="list" class="${RF.view==='list'?'on':''}">Lista</button></div></div>`;
-  if(RF.view==='cal'){const i=months.indexOf(calM);const M=L.filter(x=>x.d.startsWith(calM)),MA=agg(M);
-    h+=`<div class="calh"><button class="btn sm ghost" id="calp" ${i>0?'':'disabled'}>‹</button><b>${mName(calM)}</b><span class="${cls(vv(MA,mode))}">${mode==='u'?fu(MA.u):brl(MA.pl)}</span><button class="btn sm ghost" id="caln" ${i>=0&&i<months.length-1?'':'disabled'}>›</button></div>${calGrid(calM,days,mode)}`}
+  if(RF.view==='cal'){const i=months.indexOf(calM);
+    h+=`<div class="calh"><button class="btn sm ghost" id="calp" aria-label="Mês anterior" ${i>0?'':'style="visibility:hidden"'}>‹</button><b>${mName(calM)}</b><button class="btn sm ghost" id="caln" aria-label="Próximo mês" ${i>=0&&i<months.length-1?'':'style="visibility:hidden"'}>›</button></div>${calGrid(calM,days,mode)}`}
   else h+=dayList(dk.slice().reverse(),days,mode);
   /* mês a mês */
   if(months.length>1){const byM={};for(const x of L)(byM[x.d.slice(0,7)]=byM[x.d.slice(0,7)]||[]).push(x);
