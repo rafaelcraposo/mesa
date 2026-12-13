@@ -235,11 +235,31 @@ input,select,textarea{border-width:1px;background:var(--card)}input:focus,select
  .more-sheet a.act{background:var(--soft);color:var(--navy)}
 }
 @media print{header.top{display:none}}
+
+/* ===== modo escuro (mesmo layout, em azul-marinho) ===== */
+html[data-theme="dark"]{color-scheme:dark;--bg:#0A1420;--card:#111E2F;--ink:#EEF2F7;--mut:#93A3B8;--line:#22364F;--soft:#17283E;--navy:#060E18;--navy2:#16273D;--pri:#5BE3A8;--pri-ink:#0E1B2C;
+ --win:#4FD69B;--loss:#FF8F9E;--hw:#8FD9B8;--hl:#F2B3A6;--warn:#E8C36A}
+html[data-theme="dark"] header.top{background:var(--navy);border-bottom:1px solid var(--line)}
+html[data-theme="dark"] .kp .big{background:#16273D;border-color:#22364F}
+html[data-theme="dark"] .btn.pri{background:var(--mint);border-color:var(--mint);color:#0E1B2C}html[data-theme="dark"] .btn.pri:hover{background:#7BEBBB}
+html[data-theme="dark"] .seg button.on,html[data-theme="dark"] nav#nav a.act{background:var(--mint);color:#0E1B2C}
+html[data-theme="dark"] nav#nav a b{background:#0E1B2C;color:var(--mint)}
+html[data-theme="dark"] .cd.td{outline-color:var(--mint)}
+html[data-theme="dark"] .tag.t-ok{color:var(--mint)}
+html[data-theme="dark"] .phbar .phpill{background:var(--mint);color:#0E1B2C}
+html[data-theme="dark"] .pc.multi{border-left-color:var(--mint);background:color-mix(in srgb,var(--mint) 5%,var(--card))}
+html[data-theme="dark"] .modal{background:rgba(0,0,0,.6)}
+html[data-theme="dark"] .toast{background:#EEF2F7;color:#0E1B2C}
+@media(max-width:720px){html[data-theme="dark"] .bnav .act{color:var(--mint)}html[data-theme="dark"] .bnav i{background:var(--mint);color:#0E1B2C}html[data-theme="dark"] .more-sheet a.act{color:var(--mint)}}
+.thm{background:transparent;border:1px solid #2A3D57;color:#DDE5EF;border-radius:10px;min-height:36px;min-width:36px;padding:0 9px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.thm svg{width:18px;height:18px}
+.tbr{display:flex;align-items:center;gap:8px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('table.rows td:not([data-l]),table.alloc td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr')?.cells[i];c.dataset.l=h?.textContent||'';const r=h?.dataset.r;if(r)c.classList.add(...r.split(' '))}}).observe(document,{childList:true,subtree:true})</script>
+<script>try{if(localStorage.getItem('mesa-tema')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
 </head><body>
 <div id="demobar" class="demo" hidden></div>
-<header class="top"><div class="tb"><div class="brand"><i></i>Mesa</div><div class="who" id="who"></div></div></header>
+<header class="top"><div class="tb"><div class="brand"><i></i>Mesa</div><div class="tbr"><div class="who" id="who"></div><button class="thm" id="thm" aria-label="Modo claro ou escuro" title="Modo claro / escuro"></button></div></div></header>
 <div class="wrap">
 <div id="gate"></div>
 <nav id="nav" hidden></nav>
@@ -408,7 +428,7 @@ const QS=new URLSearchParams(location.search);
 const DEMO=QS.has('demo');
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 /* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
-const BUILD='1797123234';
+const BUILD='1797123350';
 async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
   if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!F&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
 if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
@@ -580,6 +600,12 @@ function render(){if(!ME)return;const r=route();const pend=visBets().filter(b=>b
   const keep=document.activeElement&&$('#main').contains(document.activeElement)&&document.activeElement.matches('input,textarea,select');
   if(keep&&r.v==='apostas'&&drafts.length){rPend();return}
   ({apostas:vApostas,hist:vResultados,clientes:vClientes,cliente:vCliente,contas:vContas,aparelhos:vAparelhos,comissoes:vComissoes,equipe:vEquipe,ajustes:vAjustes,inicio:vInicio,extrato:vExtrato,notif:vNotif}[r.v]||vApostas)(r.arg)}
+
+/* modo claro / escuro (fica salvo neste aparelho) */
+const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+function thmIcon(){const b=$('#thm');if(b)b.innerHTML=document.documentElement.dataset.theme==='dark'?SUN:MOON}
+$('#thm')?.addEventListener('click',()=>{const d=document.documentElement.dataset.theme==='dark';if(d)delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme='dark';try{localStorage.setItem('mesa-tema',d?'light':'dark')}catch(e){}thmIcon()});
+thmIcon();
 
 /* ================= APOSTAS ================= */
 const defDate=()=>new Date().getHours()>=18?addDays(today(),1):today();
