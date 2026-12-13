@@ -223,7 +223,7 @@ function vAparelhos(){const all=myPhones();
       return`<div class="phc click ${z.active===false?'off':''} ${phAlert(z)?'miss':''}" data-ph="${z.id}"><div class="phh"><b>📱 ${esc(z.name||'Celular')}</b>${z.active===false?'<span class="tag t-done">inativo</span>':'<span class="tag t-ok">ativo</span>'}</div>
         <div class="hint">${esc([z.carrier,z.number].filter(Boolean).join(' · ')||'sem chip')}${isA()?' · '+esc(uname(z.agentId)):''}</div>${z.desc?`<div class="hint">${esc(z.desc)}</div>`:''}
         ${ac.length?`<div class="phacc">${ac.map(a=>`<div>${esc(accName(a))} <span class="hint">· ${esc(accWho(a))}${PRIV(a.id).owner?' · '+esc(PRIV(a.id).owner):''}</span>${phIds(PRIV(a.id)).length>1?' <span class="tag t-warn">também em outro</span>':''}</div>`).join('')}</div>`:'<div class="hint" style="margin-top:6px">Nenhuma conta aberta.</div>'}
-        ${(()=>{const ri=rechargeInfo(z);return ri?`<div class="rch ${ri.lvl}">🔋 ${esc(ri.txt)}</div>`:''})()}
+        ${(()=>{const ri=rechargeInfo(z);return ri?`<div class="rch lv-${ri.lvl}">🔋 ${esc(ri.txt)}</div>`:''})()}
         ${m.length?`<div class="missl">Falta: ${esc(m.join(', '))}</div>`:''}</div>`}).join('')}</div>`:'<div class="empty">Nenhum celular aqui.</div>'};
   $('#pq').oninput=e=>{PF.q=e.target.value;draw()};$('#ps').onchange=e=>{PF.st=e.target.value;draw()};draw();
   $('#np').onclick=()=>phoneModal();
@@ -236,7 +236,7 @@ function phoneModal(id,pre){const z=id?PH(id):{active:true,...(pre||{})};const a
     return[...L,...extra].map(a=>{const others=phIds(PRIV(a.id)).filter(x=>x!==id&&PH(x));return`<label class="c"><input type="checkbox" data-pa="${a.id}" ${pick.has(a.id)?'checked':''}> ${esc(accName(a))} <span class="hint">· ${esc(accWho(a))}${PRIV(a.id).owner?' · '+esc(PRIV(a.id).owner):''}</span>${others.length?` <span class="tag t-warn">já no ${esc(others.map(x=>PH(x).name||'outro').join(', '))}</span>`:''}</label>`}).join('')||'<p class="hint">Nenhuma conta aberta para ligar.</p>'};
   openModal(`<div class="mh"><div><h2>${id?'📱 '+esc(z.name||'Celular'):'Novo celular'}</h2>${id?`<p class="sub">${esc([z.carrier,z.number].filter(Boolean).join(' · '))}</p>`:''}</div><button class="btn ghost" data-close>Fechar</button></div>
    ${id&&phMissing(z).length?`<div class="alert bad">Falta preencher: ${esc(phMissing(z).join(', '))}</div>`:''}
-   ${id?(()=>{const ri=rechargeInfo(z);return ri?`<div class="rch ${ri.lvl}" style="margin-bottom:10px">🔋 ${esc(ri.txt)}</div>`:''})():''}
+   ${id?(()=>{const ri=rechargeInfo(z);return ri?`<div class="rch lv-${ri.lvl}" style="margin-bottom:10px">🔋 ${esc(ri.txt)}</div>`:''})():''}
    <form id="pf" class="grid">${fld('Nome (ex.: Cel 03)',inp('name',z.name||z.nick,'text','required'))}
     ${fld('Operadora do chip',`<select name="carrier">${opt([['','—'],...CARRIERS.map(c=>[c,c])],z.carrier||'')}</select>`)}
     ${fld('Número do chip',inp('number',z.number,'tel'))}

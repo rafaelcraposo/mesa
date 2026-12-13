@@ -2,14 +2,14 @@
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mesa · Acompanhamento de apostas</title>
 <meta name="robots" content="noindex,nofollow">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: mesa de operação séria e transparente: calma, contábil, sem exagero.
    IDEA: um livro-caixa compartilhado — cada real tem origem, data e autor.
-   COLOUR and TYPE: névoa clara e verde-petróleo, como a caderneta; números tabulares. Manrope. */
+   COLOUR and TYPE: névoa clara e verde-petróleo, como a caderneta; números tabulares. */
 :root{color-scheme:light dark;--bg:light-dark(#eef2ef,#111816);--card:light-dark(#fff,#18221f);--ink:light-dark(#1d2b28,#e4ece9);--mut:light-dark(#62716d,#93a39e);--line:light-dark(#dbe3df,#27332f);--pri:light-dark(#2d6a63,#79b9ae);--pri-ink:light-dark(#fff,#0f1916);--soft:light-dark(#e2ece9,#1e2e2a);--win:light-dark(#2f855f,#6cc39b);--loss:light-dark(#b0604f,#e2907f);--hw:light-dark(#6aa58a,#94d2b4);--hl:light-dark(#c98b7e,#e8ab9f);--warn:light-dark(#a07a1f,#e0bf6a)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Bricolage Grotesque',system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
 .wrap{max-width:980px;margin:0 auto;padding:0 max(4vw,14px) 60px}
 header{padding:16px 0 4px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px}
@@ -25,10 +25,10 @@ h1{font-size:clamp(24px,3.4vw,32px);line-height:1.1;margin:0 0 4px;font-weight:8
 h2{font-size:19px;margin:0;font-weight:800}h3{font-size:16px;margin:0 0 8px;font-weight:800}
 .card{background:var(--card);border-radius:18px;padding:18px;box-shadow:0 1px 2px rgba(0,0,0,.04);margin-bottom:14px}
 .sub,.hint{color:var(--mut);font-size:14px}.hint{font-size:13px}
-textarea{width:100%;resize:vertical;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font:16px/1.5 Manrope,system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:96px}
+textarea{width:100%;resize:vertical;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font:16px/1.5 'Bricolage Grotesque',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:96px}
 textarea:focus,input:focus,select:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3px var(--soft)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:700 15px Manrope,system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;text-decoration:none}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:700 15px 'Bricolage Grotesque',system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;text-decoration:none}
 .btn:hover{border-color:var(--pri)}.btn:focus-visible,nav a:focus-visible,.rb:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
 .btn.pri{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 .btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:10px}
@@ -40,7 +40,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--pri);box
 label.f{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:3px;font-weight:600}
 label.c{display:flex;align-items:center;gap:8px;font-size:15px;min-height:40px;cursor:pointer}
 label.c input{width:20px;height:20px;min-height:0;accent-color:var(--pri)}
-input,select{font:16px Manrope,system-ui,sans-serif;min-height:42px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);width:100%}
+input,select{font:16px 'Bricolage Grotesque',system-ui,sans-serif;min-height:42px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);width:100%}
 .draft{border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-top:12px}
 .draft .sel{font-weight:800;margin-bottom:10px}
 details summary{cursor:pointer;color:var(--mut);font-weight:700;font-size:14px;padding:6px 0;list-style:none}
@@ -54,7 +54,7 @@ details summary::before{content:"+ "}details[open]>summary::before{content:"− 
 .pm b{display:block;font-weight:700;line-height:1.35}
 .pm span{font-size:13px;color:var(--mut);display:block}
 .rbs{display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-.rb{min-width:44px;min-height:42px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font:800 14px Manrope,system-ui,sans-serif;cursor:pointer;color:var(--mut)}
+.rb{min-width:44px;min-height:42px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font:800 14px 'Bricolage Grotesque',system-ui,sans-serif;cursor:pointer;color:var(--mut)}
 .rb.win{color:var(--win)}.rb.loss{color:var(--loss)}.rb.hw{color:var(--hw)}.rb.hl{color:var(--hl)}
 .rb:hover{border-color:currentColor;background:var(--soft)}
 .empty{color:var(--mut);padding:24px 0;text-align:center}
@@ -78,14 +78,14 @@ td input.w{width:76px}
 .phc.off{opacity:.6}
 .phh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:16px}
 .phacc{margin-top:8px;border-top:1px solid var(--line);padding-top:8px;display:grid;gap:4px;font-size:14px}
-.rch{margin-top:8px;font-size:13px;font-weight:700}.rch.bad{color:var(--loss)}.rch.warn{color:var(--warn)}.rch.ok{color:var(--mut);font-weight:600}
+.rch{margin-top:8px;font-size:13px;font-weight:700}.rch.lv-bad{color:var(--loss)}.rch.lv-warn{color:var(--warn)}.rch.lv-ok{color:var(--mut);font-weight:600}
 .missl{margin-top:8px;color:var(--loss);font-size:13px;font-weight:600}
 .phbar{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}
 .phpill{background:var(--soft);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:600}
 .phpill.none{color:var(--loss);background:color-mix(in srgb,var(--loss) 10%,transparent)}
 .rfil{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px;align-items:center}.rfil>select,.rfil>input{flex:1 1 170px;width:auto;min-width:0}
 .rcus{display:flex;gap:6px;align-items:center;flex:1 1 300px}.rcus input{flex:1}
-.seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}.seg button{border:0;background:none;padding:8px 14px;border-radius:9px;font:700 14px Manrope,system-ui,sans-serif;color:var(--mut);cursor:pointer;min-height:36px}.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}.seg button{border:0;background:none;padding:8px 14px;border-radius:9px;font:700 14px 'Bricolage Grotesque',system-ui,sans-serif;color:var(--mut);cursor:pointer;min-height:36px}.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .rk{margin-top:10px}
 .evo{background:var(--card);border-radius:14px;padding:12px 12px 8px}.evo svg{width:100%;height:170px;display:block}.evol{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mut);font-weight:600;margin-top:4px}.evol b{font-size:15px}
 .calh{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.calh b{font-size:17px}.calh>span{font-weight:800;margin-left:auto}
@@ -116,7 +116,7 @@ td input.w{width:76px}
 .mh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(10px);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:10;display:flex;gap:10px;align-items:center;max-width:92vw}
 .toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
-.toast button{background:none;border:0;color:var(--bg);font:800 14px Manrope,system-ui,sans-serif;text-decoration:underline;cursor:pointer;min-height:36px;padding:0 8px}
+.toast button{background:none;border:0;color:var(--bg);font:800 14px 'Bricolage Grotesque',system-ui,sans-serif;text-decoration:underline;cursor:pointer;min-height:36px;padding:0 8px}
 .scroll{overflow-x:auto}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .alert{background:color-mix(in srgb,var(--warn) 12%,var(--card));border:1.5px solid color-mix(in srgb,var(--warn) 50%,transparent);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
@@ -130,7 +130,7 @@ td input.w{width:76px}
 .wrap{max-width:1080px}
 header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:12px 0;margin-bottom:4px}
 .who{display:flex;align-items:center;gap:10px}.who .nm{line-height:1.25}.who .nm b{display:block}
-.who .out{min-height:36px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font:600 13px Manrope,system-ui,sans-serif;color:var(--mut);cursor:pointer;text-decoration:none}
+.who .out{min-height:36px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font:600 13px 'Bricolage Grotesque',system-ui,sans-serif;color:var(--mut);cursor:pointer;text-decoration:none}
 nav{margin:4px 0 22px}
 .bnav,.more-sheet{display:none}
 .scroll{background:var(--card);border-radius:16px;padding:2px 14px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
@@ -149,10 +149,10 @@ nav{margin:4px 0 22px}
   .who .nm span{display:none}
   nav#nav{display:none!important}
   .bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.06)}
-  .bnav a,.bnav button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;color:var(--mut);text-decoration:none;font:700 11px Manrope,system-ui,sans-serif;background:none;border:0;border-radius:12px;position:relative;cursor:pointer;padding:0}
+  .bnav a,.bnav button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;color:var(--mut);text-decoration:none;font:700 11px 'Bricolage Grotesque',system-ui,sans-serif;background:none;border:0;border-radius:12px;position:relative;cursor:pointer;padding:0}
   .bnav svg{width:22px;height:22px}
   .bnav .act{color:var(--pri);background:var(--soft)}
-  .bnav i{position:absolute;top:4px;left:calc(50% + 6px);background:var(--pri);color:var(--pri-ink);font:800 10px Manrope,sans-serif;font-style:normal;border-radius:99px;padding:0 5px;line-height:16px}
+  .bnav i{position:absolute;top:4px;left:calc(50% + 6px);background:var(--pri);color:var(--pri-ink);font:800 10px 'Bricolage Grotesque',sans-serif;font-style:normal;border-radius:99px;padding:0 5px;line-height:16px}
   .more-sheet.open{display:block;position:fixed;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:9;background:var(--card);border-radius:16px;padding:6px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
   .more-sheet a{display:flex;align-items:center;gap:12px;padding:0 14px;min-height:50px;border-radius:12px;color:var(--ink);text-decoration:none;font-weight:700}
   .more-sheet a.act{background:var(--soft);color:var(--pri)}.more-sheet svg{width:20px;height:20px;color:var(--mut)}
@@ -200,12 +200,47 @@ nav{margin:4px 0 22px}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(max-width:640px){.filters{grid-template-columns:1fr 1fr}.filters input{grid-column:1/-1}.pc{grid-template-columns:44px minmax(0,1fr)}.rbs{grid-column:1/-1;justify-content:flex-start}.kp .big{grid-column:1/-1}.kp b{font-size:20px}}
+
+/* ===== tema "papel + marinho": fundo off-white, detalhes em azul-marinho e verde-menta, fonte Bricolage Grotesque ===== */
+:root{color-scheme:light;--bg:#F6F2EA;--card:#FFFDF8;--ink:#1C1A17;--mut:#6E665B;--line:#E6DFD1;--soft:#EFE8DB;--pri:#0E1B2C;--pri-ink:#FFFFFF;--navy:#0E1B2C;--navy2:#16273D;--mint:#5BE3A8;
+ --win:#16805A;--loss:#B4432A;--hw:#5FA585;--hl:#CF8975;--warn:#A37319}
+body{letter-spacing:-.005em}
+h1{font-weight:800;letter-spacing:-.025em}h2,h3{letter-spacing:-.015em}
+header.top{display:block;position:sticky;top:0;z-index:6;background:var(--navy);color:#EEF2F7;padding:0;margin:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+header.top .tb{max-width:980px;margin:0 auto;padding:12px max(4vw,14px);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.brand{color:#fff;font-weight:800;font-size:20px;letter-spacing:-.02em}
+.brand i{background:var(--mint);border-radius:7px}.brand i::after{border-color:var(--navy)}
+header.top .who,header.top .who .nm span{color:#93A3B8}header.top .who b{color:#fff}
+header.top .who .out{background:transparent;border:1px solid #2A3D57;color:#DDE5EF}
+.wrap{padding-top:6px}
+nav#nav a{color:var(--mut)}nav#nav a.act{background:var(--navy);color:#fff;box-shadow:none}nav#nav a b{background:var(--mint);color:var(--navy)}
+.card,.scroll,.kp>div,.phc,.rkc,.evo,.dl,.cd{box-shadow:none;border:1px solid var(--line)}
+.cd:not(.has){background:transparent}
+.kp>div{background:var(--card)}
+.kp .big{background:var(--navy);border-color:var(--navy);color:#EEF2F7}.kp .big span{color:#93A3B8}.kp .big b{color:#fff}
+.kp .big .pos,.kp .big b.pos{color:var(--mint)}.kp .big .neg,.kp .big b.neg{color:#FF9AA8}
+.btn{border-width:1px}.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}.btn.pri:hover{background:var(--navy2)}
+.seg{background:var(--soft)}.seg button.on{background:var(--navy);color:#fff;box-shadow:none}
+.cd.td{outline:2px solid var(--navy)}
+input,select,textarea{border-width:1px;background:var(--card)}input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(--mint) 70%,var(--navy));outline-offset:0;border-color:var(--navy)}
+.tag.t-ok{background:color-mix(in srgb,var(--mint) 28%,transparent);color:#0B5C40}
+.phbar .phpill{background:var(--navy);color:#fff}.phbar .phpill.none{background:color-mix(in srgb,var(--loss) 12%,transparent);color:var(--loss)}
+.pc.multi{border-left-color:var(--navy);background:color-mix(in srgb,var(--navy) 5%,var(--card))}.pc.multi .legs{border-color:var(--line)}
+.rph .rpl{color:var(--navy)}.rpbig{border:1px solid var(--line)}
+@media(max-width:720px){
+ header.top .tb{padding:10px 14px}
+ .bnav{background:var(--card);border-top:1px solid var(--line);box-shadow:none}
+ .bnav .act{color:var(--navy);background:transparent}.bnav .act::before{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;border-radius:0 0 3px 3px;background:var(--mint)}
+ .bnav i{background:var(--navy);color:#fff}
+ .more-sheet a.act{background:var(--soft);color:var(--navy)}
+}
+@media print{header.top{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('table.rows td:not([data-l]),table.alloc td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr')?.cells[i];c.dataset.l=h?.textContent||'';const r=h?.dataset.r;if(r)c.classList.add(...r.split(' '))}}).observe(document,{childList:true,subtree:true})</script>
 </head><body>
 <div id="demobar" class="demo" hidden></div>
+<header class="top"><div class="tb"><div class="brand"><i></i>Mesa</div><div class="who" id="who"></div></div></header>
 <div class="wrap">
-<header><div class="brand"><i></i>Mesa</div><div class="who" id="who"></div></header>
 <div id="gate"></div>
 <nav id="nav" hidden></nav>
 <main id="main" hidden></main>
@@ -373,7 +408,7 @@ const QS=new URLSearchParams(location.search);
 const DEMO=QS.has('demo');
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 /* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
-const BUILD='1797122951';
+const BUILD='1797123234';
 async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
   if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!F&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
 if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
@@ -1225,7 +1260,7 @@ function vAparelhos(){const all=myPhones();
       return`<div class="phc click ${z.active===false?'off':''} ${phAlert(z)?'miss':''}" data-ph="${z.id}"><div class="phh"><b>📱 ${esc(z.name||'Celular')}</b>${z.active===false?'<span class="tag t-done">inativo</span>':'<span class="tag t-ok">ativo</span>'}</div>
         <div class="hint">${esc([z.carrier,z.number].filter(Boolean).join(' · ')||'sem chip')}${isA()?' · '+esc(uname(z.agentId)):''}</div>${z.desc?`<div class="hint">${esc(z.desc)}</div>`:''}
         ${ac.length?`<div class="phacc">${ac.map(a=>`<div>${esc(accName(a))} <span class="hint">· ${esc(accWho(a))}${PRIV(a.id).owner?' · '+esc(PRIV(a.id).owner):''}</span>${phIds(PRIV(a.id)).length>1?' <span class="tag t-warn">também em outro</span>':''}</div>`).join('')}</div>`:'<div class="hint" style="margin-top:6px">Nenhuma conta aberta.</div>'}
-        ${(()=>{const ri=rechargeInfo(z);return ri?`<div class="rch ${ri.lvl}">🔋 ${esc(ri.txt)}</div>`:''})()}
+        ${(()=>{const ri=rechargeInfo(z);return ri?`<div class="rch lv-${ri.lvl}">🔋 ${esc(ri.txt)}</div>`:''})()}
         ${m.length?`<div class="missl">Falta: ${esc(m.join(', '))}</div>`:''}</div>`}).join('')}</div>`:'<div class="empty">Nenhum celular aqui.</div>'};
   $('#pq').oninput=e=>{PF.q=e.target.value;draw()};$('#ps').onchange=e=>{PF.st=e.target.value;draw()};draw();
   $('#np').onclick=()=>phoneModal();
@@ -1238,7 +1273,7 @@ function phoneModal(id,pre){const z=id?PH(id):{active:true,...(pre||{})};const a
     return[...L,...extra].map(a=>{const others=phIds(PRIV(a.id)).filter(x=>x!==id&&PH(x));return`<label class="c"><input type="checkbox" data-pa="${a.id}" ${pick.has(a.id)?'checked':''}> ${esc(accName(a))} <span class="hint">· ${esc(accWho(a))}${PRIV(a.id).owner?' · '+esc(PRIV(a.id).owner):''}</span>${others.length?` <span class="tag t-warn">já no ${esc(others.map(x=>PH(x).name||'outro').join(', '))}</span>`:''}</label>`}).join('')||'<p class="hint">Nenhuma conta aberta para ligar.</p>'};
   openModal(`<div class="mh"><div><h2>${id?'📱 '+esc(z.name||'Celular'):'Novo celular'}</h2>${id?`<p class="sub">${esc([z.carrier,z.number].filter(Boolean).join(' · '))}</p>`:''}</div><button class="btn ghost" data-close>Fechar</button></div>
    ${id&&phMissing(z).length?`<div class="alert bad">Falta preencher: ${esc(phMissing(z).join(', '))}</div>`:''}
-   ${id?(()=>{const ri=rechargeInfo(z);return ri?`<div class="rch ${ri.lvl}" style="margin-bottom:10px">🔋 ${esc(ri.txt)}</div>`:''})():''}
+   ${id?(()=>{const ri=rechargeInfo(z);return ri?`<div class="rch lv-${ri.lvl}" style="margin-bottom:10px">🔋 ${esc(ri.txt)}</div>`:''})():''}
    <form id="pf" class="grid">${fld('Nome (ex.: Cel 03)',inp('name',z.name||z.nick,'text','required'))}
     ${fld('Operadora do chip',`<select name="carrier">${opt([['','—'],...CARRIERS.map(c=>[c,c])],z.carrier||'')}</select>`)}
     ${fld('Número do chip',inp('number',z.number,'tel'))}
