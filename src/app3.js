@@ -403,7 +403,14 @@ function vInicio(){const f=FIN[ME.id];if(!f){$('#main').innerHTML='<div class="e
    <div class="sec"><h2>Apostas pendentes</h2><a class="hint" href="#apostas">ver todas (${pend})</a></div><div id="plist"></div><span id="psum" hidden></span>
    <p class="hint" style="margin-top:20px">Como lemos os números: aposta pendente não é prejuízo, o valor fica "em jogo". O lucro é dividido só quando há saque de uma casa com lucro novo; prejuízo de conta encerrada é recuperado antes de qualquer comissão. Contas em dólar aparecem em R$ pela cotação US$ 1 = ${rs(S.usdRate)}.</p>`;
   rPend()}
-function vExtrato(){const f=FIN[ME.id];$('#main').innerHTML=`<h1>Extrato</h1><p class="sub">Cada aporte, depósito, saque, custo e divisão de lucro do seu dinheiro, com data e hora.</p><div style="margin-top:14px">${finKPIs(f,false)}</div>${extratoTable(ME.id,false)}`}
+function vExtrato(){const f=FIN[ME.id];if(!f){$('#main').innerHTML='<div class="empty">Carregando…</div>';return}
+  const open=Object.values(f.acc).filter(a=>a.status!=='encerrada');
+  $('#main').innerHTML=`<h1>Extrato</h1><p class="sub">Seu dinheiro: contas, aportes, depósitos, saques, custos e divisão de lucro, com data e hora.</p><div style="margin-top:14px">${finKPIs(f,false)}</div>
+   <div class="kp">${kpi('Lucro sacado',rs(f.lucroReal))}${kpi('Comissões descontadas',rs(f.comTot))}${f.carry>0.004?kpi('Prejuízo a recuperar',rs(f.carry),'antes de nova comissão','neg'):''}</div>
+   <div class="sec"><h2>Suas contas abertas</h2></div>
+   ${open.length?`<div class="lc">${open.map(a=>`<div class="cc" style="cursor:default"><b>${esc(a.house)}</b>${a.shared?` <span class="tag t-ok">compartilhada · sua parte ${Math.round(a.share*100)}%</span>`:''}<div class="l">Saldo livre${a.shared?' da conta':''}<em>${mc(a.saldo,a.cur)}</em></div><div class="l">Em jogo<em>${mc(a.emJogo,a.cur)}</em></div><div class="l">Sua parte em R$<em>${rs(a.myPatrBRL)}</em></div></div>`).join('')}</div>`:'<div class="empty">Nenhuma conta aberta no momento.</div>'}
+   <div class="sec"><h2>Movimentações</h2></div>${extratoTable(ME.id,false)}
+   <p class="hint" style="margin-top:20px">Aposta pendente não é prejuízo, o valor fica "em jogo". O lucro é dividido só quando há saque de uma casa com lucro novo; prejuízo de conta encerrada é recuperado antes de qualquer comissão. Contas em dólar aparecem em R$ pela cotação US$ 1 = ${rs(S.usdRate)}.</p>`}
 
 /* ================= NOTIFICAÇÕES ================= */
 let tgPoll=null;

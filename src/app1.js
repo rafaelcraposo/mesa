@@ -162,7 +162,7 @@ const ICO={apostas:sv('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r=
 document.addEventListener('click',e=>{const m=$('#msheet');if(m&&m.classList.contains('open')&&!e.target.closest('#msheet,#bmore'))m.classList.remove('open')});
 const VIEWS={admin:[['apostas','Apostas'],['hist','Resultados'],['clientes','Clientes'],['contas','Contas'],['aparelhos','Celulares'],['comissoes','Comissões'],['equipe','Equipe'],['ajustes','Ajustes']],
   agent:[['apostas','Apostas'],['hist','Resultados'],['clientes','Clientes'],['contas','Contas'],['aparelhos','Celulares'],['comissoes','Comissões'],['notif','Notificações']],
-  client:[['inicio','Início'],['apostas','Apostas'],['hist','Resultados'],['extrato','Extrato'],['notif','Notificações']]};
+  client:[['hist','Resultados'],['apostas','Apostas'],['extrato','Extrato'],['notif','Notificações']]};
 const route=()=>{const h=location.hash.slice(1).split('/');const v=VIEWS[ME.role];return{v:v.some(x=>x[0]===h[0])||h[0]==='cliente'?h[0]:v[0][0],arg:h[1]}};
 addEventListener('hashchange',()=>{if(ME){render();scrollTo(0,0)}});
 let renderT=null;

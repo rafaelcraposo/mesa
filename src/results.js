@@ -42,7 +42,7 @@ function vResultados(){const m=$('#main');const st=isStaff();
   const myAccs=D.accounts.filter(a=>isA()||(a.agentIds||[]).includes(ME.id)||isC());
   const markets=[...new Set(visBets().map(betMarket))].filter(x=>x&&x!=='—').sort();
   const books=[...new Set(visBets().map(b=>b.book).filter(Boolean))].sort();
-  m.innerHTML=`<div class="sec" style="margin-top:0"><h1>Resultados</h1>${isC()||RF.cid?`<button class="btn sm" id="rrep">Resumo do mês</button>`:''}</div><p class="sub">${isC()?'Tudo o que foi apostado nas contas em que você participa, na sua parte.':isG()?'Resultados das contas dos seus clientes.':'Resultados de todas as contas.'} Apostas pendentes não entram.</p>
+  m.innerHTML=`<div class="sec" style="margin-top:0"><h1>Resultados</h1>${isStaff()&&RF.cid?`<button class="btn sm" id="rrep">Resumo do mês</button>`:''}</div><p class="sub">${isC()?'Tudo o que foi apostado nas contas em que você participa, na sua parte.':isG()?'Resultados das contas dos seus clientes.':'Resultados de todas as contas.'} Apostas pendentes não entram.</p>
    <div class="rfil">
     <select id="rp">${opt(rPerOpts(),RF.per)}</select>
     <span id="rcus" ${RF.per==='custom'?'':'hidden'} class="rcus"><input type="date" id="rfrom" value="${RF.from}"><span>até</span><input type="date" id="rto" value="${RF.to}"></span>

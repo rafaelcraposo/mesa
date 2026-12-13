@@ -437,7 +437,7 @@ const QS=new URLSearchParams(location.search);
 const DEMO=QS.has('demo');
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 /* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
-const BUILD='1797124612';
+const BUILD='1797126341';
 async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
   if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!F&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
 if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
@@ -595,7 +595,7 @@ const ICO={apostas:sv('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r=
 document.addEventListener('click',e=>{const m=$('#msheet');if(m&&m.classList.contains('open')&&!e.target.closest('#msheet,#bmore'))m.classList.remove('open')});
 const VIEWS={admin:[['apostas','Apostas'],['hist','Resultados'],['clientes','Clientes'],['contas','Contas'],['aparelhos','Celulares'],['comissoes','Comissões'],['equipe','Equipe'],['ajustes','Ajustes']],
   agent:[['apostas','Apostas'],['hist','Resultados'],['clientes','Clientes'],['contas','Contas'],['aparelhos','Celulares'],['comissoes','Comissões'],['notif','Notificações']],
-  client:[['inicio','Início'],['apostas','Apostas'],['hist','Resultados'],['extrato','Extrato'],['notif','Notificações']]};
+  client:[['hist','Resultados'],['apostas','Apostas'],['extrato','Extrato'],['notif','Notificações']]};
 const route=()=>{const h=location.hash.slice(1).split('/');const v=VIEWS[ME.role];return{v:v.some(x=>x[0]===h[0])||h[0]==='cliente'?h[0]:v[0][0],arg:h[1]}};
 addEventListener('hashchange',()=>{if(ME){render();scrollTo(0,0)}});
 let renderT=null;
@@ -924,7 +924,7 @@ function vResultados(){const m=$('#main');const st=isStaff();
   const myAccs=D.accounts.filter(a=>isA()||(a.agentIds||[]).includes(ME.id)||isC());
   const markets=[...new Set(visBets().map(betMarket))].filter(x=>x&&x!=='—').sort();
   const books=[...new Set(visBets().map(b=>b.book).filter(Boolean))].sort();
-  m.innerHTML=`<div class="sec" style="margin-top:0"><h1>Resultados</h1>${isC()||RF.cid?`<button class="btn sm" id="rrep">Resumo do mês</button>`:''}</div><p class="sub">${isC()?'Tudo o que foi apostado nas contas em que você participa, na sua parte.':isG()?'Resultados das contas dos seus clientes.':'Resultados de todas as contas.'} Apostas pendentes não entram.</p>
+  m.innerHTML=`<div class="sec" style="margin-top:0"><h1>Resultados</h1>${isStaff()&&RF.cid?`<button class="btn sm" id="rrep">Resumo do mês</button>`:''}</div><p class="sub">${isC()?'Tudo o que foi apostado nas contas em que você participa, na sua parte.':isG()?'Resultados das contas dos seus clientes.':'Resultados de todas as contas.'} Apostas pendentes não entram.</p>
    <div class="rfil">
     <select id="rp">${opt(rPerOpts(),RF.per)}</select>
     <span id="rcus" ${RF.per==='custom'?'':'hidden'} class="rcus"><input type="date" id="rfrom" value="${RF.from}"><span>até</span><input type="date" id="rto" value="${RF.to}"></span>
@@ -1475,7 +1475,14 @@ function vInicio(){const f=FIN[ME.id];if(!f){$('#main').innerHTML='<div class="e
    <div class="sec"><h2>Apostas pendentes</h2><a class="hint" href="#apostas">ver todas (${pend})</a></div><div id="plist"></div><span id="psum" hidden></span>
    <p class="hint" style="margin-top:20px">Como lemos os números: aposta pendente não é prejuízo, o valor fica "em jogo". O lucro é dividido só quando há saque de uma casa com lucro novo; prejuízo de conta encerrada é recuperado antes de qualquer comissão. Contas em dólar aparecem em R$ pela cotação US$ 1 = ${rs(S.usdRate)}.</p>`;
   rPend()}
-function vExtrato(){const f=FIN[ME.id];$('#main').innerHTML=`<h1>Extrato</h1><p class="sub">Cada aporte, depósito, saque, custo e divisão de lucro do seu dinheiro, com data e hora.</p><div style="margin-top:14px">${finKPIs(f,false)}</div>${extratoTable(ME.id,false)}`}
+function vExtrato(){const f=FIN[ME.id];if(!f){$('#main').innerHTML='<div class="empty">Carregando…</div>';return}
+  const open=Object.values(f.acc).filter(a=>a.status!=='encerrada');
+  $('#main').innerHTML=`<h1>Extrato</h1><p class="sub">Seu dinheiro: contas, aportes, depósitos, saques, custos e divisão de lucro, com data e hora.</p><div style="margin-top:14px">${finKPIs(f,false)}</div>
+   <div class="kp">${kpi('Lucro sacado',rs(f.lucroReal))}${kpi('Comissões descontadas',rs(f.comTot))}${f.carry>0.004?kpi('Prejuízo a recuperar',rs(f.carry),'antes de nova comissão','neg'):''}</div>
+   <div class="sec"><h2>Suas contas abertas</h2></div>
+   ${open.length?`<div class="lc">${open.map(a=>`<div class="cc" style="cursor:default"><b>${esc(a.house)}</b>${a.shared?` <span class="tag t-ok">compartilhada · sua parte ${Math.round(a.share*100)}%</span>`:''}<div class="l">Saldo livre${a.shared?' da conta':''}<em>${mc(a.saldo,a.cur)}</em></div><div class="l">Em jogo<em>${mc(a.emJogo,a.cur)}</em></div><div class="l">Sua parte em R$<em>${rs(a.myPatrBRL)}</em></div></div>`).join('')}</div>`:'<div class="empty">Nenhuma conta aberta no momento.</div>'}
+   <div class="sec"><h2>Movimentações</h2></div>${extratoTable(ME.id,false)}
+   <p class="hint" style="margin-top:20px">Aposta pendente não é prejuízo, o valor fica "em jogo". O lucro é dividido só quando há saque de uma casa com lucro novo; prejuízo de conta encerrada é recuperado antes de qualquer comissão. Contas em dólar aparecem em R$ pela cotação US$ 1 = ${rs(S.usdRate)}.</p>`}
 
 /* ================= NOTIFICAÇÕES ================= */
 let tgPoll=null;
