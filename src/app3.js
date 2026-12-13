@@ -184,7 +184,7 @@ function closeAccModal(id){const a=ACC(id),x=AF[id],cur=accCur(a),ids=accClients
 let CF={st:'open',q:''};
 function vContas(){const all=D.accounts.filter(a=>isA()||(a.agentIds||[]).includes(ME.id));
   $('#main').innerHTML=`<div class="sec" style="margin-top:0"><h1>Contas</h1><button class="btn sm pri" id="nacc2">+ Nova conta</button></div><p class="sub">Contas nas casas${isG()?' dos seus clientes':''}. Toque numa conta para editar, depositar, sacar ou encerrar.</p>
-   <div class="filters" style="margin-top:14px;grid-template-columns:2fr 1fr"><input id="aq" placeholder="Buscar cliente, casa, titular, celular…" value="${esc(CF.q)}"><select id="as">${opt([['open','Abertas'],['lim','Limitadas'],['closed','Encerradas'],['all','Todas']],CF.st)}</select></div><div id="asum"></div><div id="al"></div>`;
+   <div class="filters" style="margin-top:14px;grid-template-columns:2fr 1fr"><input id="aq" placeholder="Buscar cliente, casa, titular, celular…" value="${esc(CF.q)}"><select id="as">${opt([['open','Ativas'],['lim','Limitadas'],['closed','Encerradas'],['all','Todas']],CF.st)}</select></div><div id="asum"></div><div id="al"></div>`;
   $('#nacc2').onclick=()=>accModal(null,[]);
   const draw=()=>{const q=nz(CF.q);const L=all.filter(a=>(CF.st==='all'||(CF.st==='open'&&a.status!=='encerrada')||(CF.st==='lim'&&a.limited&&a.status!=='encerrada')||(CF.st==='closed'&&a.status==='encerrada'))&&(!q||nz([accWho(a),a.house,a.nick,PRIV(a.id).owner,PRIV(a.id).email,PRIV(a.id).cpf,...phIds(PRIV(a.id)).map(x=>PH(x)?.name)].join(' ')).includes(q)));
     const byH={};for(const a of L.filter(a=>a.status!=='encerrada')){const x=AF[a.id];if(!x)continue;const h=byH[a.house]=byH[a.house]||{n:0,s:0,j:0,cur:accCur(a)};h.n++;h.s+=x.saldo;h.j+=x.emJogo}
