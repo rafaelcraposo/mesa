@@ -2,7 +2,7 @@
 /* Cada aposta vira um valor para quem está olhando:
    cliente (ou filtro por cliente) = a parte dele, em R$ e nas unidades dele;
    admin/agente = contas inteiras, em R$ e em unidades (unidade de cada conta). */
-let RF={per:'m',from:'',to:'',sport:'',book:'',market:'',kind:'',oddr:'',cid:'',acc:'',q:'',mode:'brl',view:'cal',cal:'',dim:'sport',open:''};
+let RF={per:'m',from:'',to:'',sport:'',lg:'',book:'',market:'',kind:'',oddr:'',cid:'',acc:'',q:'',mode:'brl',view:'cal',cal:'',dim:'sport',open:''};
 const WD=['dom','seg','ter','qua','qui','sex','sáb'];
 const ODDR=[['a','até 1,49',0,1.5],['b','1,50–1,79',1.5,1.8],['c','1,80–1,99',1.8,2],['d','2,00–2,49',2,2.5],['e','2,50–2,99',2.5,3],['f','3,00 ou mais',3,1e9]];
 const betOdd=b=>num(b.kind&&b.kind!=='simple'?b.odds:legsOf(b)[0]?.odds);
@@ -35,8 +35,8 @@ function rPerOpts(){const cur=today().slice(0,7);const ms=allMonths().filter(x=>
 function rBase(){const cid=rCid(),q=nz(RF.q);
   return visBets().filter(b=>b.status!=='canceled'&&b.result!=='pending'
     &&(!RF.sport||legsOf(b).some(l=>l.sport===RF.sport))&&(!RF.book||b.book===RF.book)
-    &&(isC()||((!RF.market||betMarket(b)===RF.market)&&(!RF.kind||betKind(b)===RF.kind)&&(!RF.oddr||oddRange(b)===RF.oddr)
-      &&(!q||nz([betTitle(b),...legsOf(b).map(l=>[legLabel(l),l.ta,l.tb,l.player,l.opp].join(' ')),b.book].join(' ')).includes(q)))))
+    &&(isC()||((!RF.lg||legsOf(b).some(l=>l.league===RF.lg))&&(!RF.market||betMarket(b)===RF.market)&&(!RF.kind||betKind(b)===RF.kind)&&(!RF.oddr||oddRange(b)===RF.oddr)
+      &&(!q||nz([betTitle(b),...legsOf(b).map(l=>[legLabel(l),l.ta,l.tb,l.player,l.opp,l.league||''].join(' ')),b.book].join(' ')).includes(q)))))
     .map(b=>({b,d:betDay(b),v:betVal(b)})).filter(x=>x.v.n>0)}
 const fv=(v,mode)=>mode==='u'?fu(v.u):brl(v.pl);
 const vv=(v,mode)=>mode==='u'?v.u:v.pl;
@@ -45,12 +45,14 @@ function vResultados(){const m=$('#main');const st=isStaff();
   const myAccs=D.accounts.filter(a=>isA()||(a.agentIds||[]).includes(ME.id)||isC());
   const markets=[...new Set(visBets().map(betMarket))].filter(x=>x&&x!=='—').sort();
   const books=[...new Set(visBets().map(b=>b.book).filter(Boolean))].sort();
+  const leagues=[...new Set(visBets().flatMap(b=>legsOf(b).map(l=>l.league)).filter(Boolean))].sort();
   m.innerHTML=`<div class="sec" style="margin-top:0"><h1>Resultados</h1>${isStaff()&&RF.cid?`<button class="btn sm" id="rrep">Resumo do mês</button>`:''}</div><p class="sub">${isC()?'Tudo o que foi apostado nas contas em que você participa, na sua parte.':isG()?'Resultados das contas dos seus clientes.':'Resultados de todas as contas.'} Apostas pendentes não entram.</p>
    <div class="rfil">
     <select id="rp">${opt(rPerOpts(),RF.per)}</select>
     <span id="rcus" ${RF.per==='custom'?'':'hidden'} class="rcus"><input type="date" id="rfrom" value="${RF.from}"><span>até</span><input type="date" id="rto" value="${RF.to}"></span>
     <select id="rsp">${opt([['','Todos os esportes'],...sportsList().map(s=>[s,s])],RF.sport)}</select>
     <select id="rbk">${opt([['','Todas as casas'],...books.map(s=>[s,s])],RF.book)}</select>
+    ${st&&leagues.length?`<select id="rlg">${opt([['','Todos os campeonatos'],...leagues.map(s=>[s,s])],RF.lg)}</select>`:''}
     ${st?`<select id="rmk">${opt([['','Todos os mercados'],...markets.map(s=>[s,s])],RF.market)}</select>
     <select id="rkd">${opt([['','Todos os tipos'],...Object.entries(KIND)],RF.kind)}</select>
     <select id="rod">${opt([['','Todas as odds'],...ODDR.map(r=>[r[0],'Odd '+r[1]])],RF.oddr)}</select>
@@ -60,7 +62,7 @@ function vResultados(){const m=$('#main');const st=isStaff();
     <div class="seg" id="rmode"><button data-m="brl" class="${RF.mode==='brl'?'on':''}">R$</button><button data-m="u" class="${RF.mode==='u'?'on':''}">Unidades</button></div>
    </div><div id="rbody"></div>`;
   const on=(id,k,ev='change')=>{const e=$(id);if(e)e.addEventListener(ev,()=>{RF[k]=e.value;if(k==='cid')RF.acc='';if(k==='per'){$('#rcus').hidden=RF.per!=='custom';RF.cal=''}if(k==='cid'){vResultados();return}rRes()})};
-  on('#rp','per');on('#rfrom','from');on('#rto','to');on('#rsp','sport');on('#rbk','book');on('#rmk','market');on('#rkd','kind');on('#rod','oddr');on('#rcl','cid');on('#rac','acc');on('#rq','q','input');
+  on('#rp','per');on('#rfrom','from');on('#rto','to');on('#rsp','sport');on('#rlg','lg');on('#rbk','book');on('#rmk','market');on('#rkd','kind');on('#rod','oddr');on('#rcl','cid');on('#rac','acc');on('#rq','q','input');
   $('#rmode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;RF.mode=b.dataset.m;$$('#rmode button').forEach(x=>x.classList.toggle('on',x===b));rRes()};
   $('#rrep')?.addEventListener('click',()=>reportModal(rCid()));
   rRes()}
@@ -167,10 +169,10 @@ function betRows(L,mode){if(!L.length)return'<div class="empty">Nada no período
     L.slice().sort((x,y)=>byDesc(x.b,y.b)).slice(0,300).map(x=>{const b=x.b;return`<tr class="${isA()?'click':''}" ${isA()?`data-bet="${b.id}"`:''}><td>${dBR(x.d)} ${esc(legsSorted(b)[0]?.time||'')}</td><td><b>${esc(betTitle(b))}</b><div class="hint">${b.kind&&b.kind!=='simple'?esc(legsSorted(b).map(legLabel).join(' · ')):esc(betEvent(b))}</div></td><td>${esc(b.book)}</td><td class="n">${odd(betOdd(b))}</td><td>${tagRes(b.result)}</td><td class="n">${rs(x.v.st)}</td><td class="n ${cls(vv(x.v,mode))}">${fv(x.v,mode)}</td></tr>`}).join('')}</tbody></table></div>`}
 
 /* ===== fechamento do mês (para mandar ao cliente / salvar em PDF) ===== */
-function reportMonths(cid){const sv=RF;RF={...RF,per:'all',sport:'',book:'',market:'',kind:'',oddr:'',cid,acc:'',q:''};const L=rBase();RF=sv;
+function reportMonths(cid){const sv=RF;RF={...RF,per:'all',sport:'',lg:'',book:'',market:'',kind:'',oddr:'',cid,acc:'',q:''};const L=rBase();RF=sv;
   const ms=new Set(L.map(x=>x.d.slice(0,7)));for(const r of extratoRows(cid))ms.add(msDay(r.t).slice(0,7));ms.add(today().slice(0,7));return[...ms].filter(x=>/^\d{4}-\d\d$/.test(x)).sort().reverse()}
 function reportModal(cid,ym){const c=U(cid);const months=reportMonths(cid);ym=ym||months.find(m=>m<today().slice(0,7))||months[0];
-  const sv=RF;RF={...RF,per:'all',sport:'',book:'',market:'',kind:'',oddr:'',cid,acc:'',q:''};const L=rBase().filter(x=>x.d.startsWith(ym));RF=sv;
+  const sv=RF;RF={...RF,per:'all',sport:'',lg:'',book:'',market:'',kind:'',oddr:'',cid,acc:'',q:''};const L=rBase().filter(x=>x.d.startsWith(ym));RF=sv;
   const A=agg(L),days={};for(const x of L)(days[x.d]=days[x.d]||[]).push(x);
   const mov=extratoRows(cid).filter(r=>msDay(r.t).startsWith(ym)&&!r.void);const sum=k=>mov.filter(r=>r.l?.type===k).reduce((s,r)=>s+num(r.v),0);
   const com=mov.filter(r=>!r.l&&r.txt.startsWith('Divisão')).reduce((s,r)=>s-num(r.v),0),custos=-sum('custo'),aportes=sum('aporte'),retir=-sum('retirada');
