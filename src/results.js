@@ -52,7 +52,7 @@ function vResultados(){const m=$('#main');const st=isStaff();
     <span id="rcus" ${RF.per==='custom'?'':'hidden'} class="rcus"><input type="date" id="rfrom" value="${RF.from}"><span>até</span><input type="date" id="rto" value="${RF.to}"></span>
     <select id="rsp">${opt([['','Todos os esportes'],...sportsList().map(s=>[s,s])],RF.sport)}</select>
     <select id="rbk">${opt([['','Todas as casas'],...books.map(s=>[s,s])],RF.book)}</select>
-    ${st&&leagues.length?`<select id="rlg">${opt([['','Todos os campeonatos'],...leagues.map(s=>[s,s])],RF.lg)}</select>`:''}
+    ${st&&leagues.length?`<select id="rlg">${opt([['','Todos os campeonatos'],...leagues.map(s=>[s,lgLabel(s)])],RF.lg)}</select>`:''}
     ${st?`<select id="rmk">${opt([['','Todos os mercados'],...markets.map(s=>[s,s])],RF.market)}</select>
     <select id="rkd">${opt([['','Todos os tipos'],...Object.entries(KIND)],RF.kind)}</select>
     <select id="rod">${opt([['','Todas as odds'],...ODDR.map(r=>[r[0],'Odd '+r[1]])],RF.oddr)}</select>
