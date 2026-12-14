@@ -101,7 +101,7 @@ function rForm(){const el=$('#form');if(!el)return;if(!F){el.innerHTML='';return
    <div id="fal">${alHTML()}</div>
    <div class="row" style="margin-top:14px"><button class="btn pri" id="fsave">Registrar aposta</button><button class="btn ghost" id="fcancel2">Cancelar</button></div></section>`;
   const close=()=>{F=null;vApostas()};$('#fcancel').onclick=close;$('#fcancel2').onclick=close;
-  $$('[data-kind]').forEach(b=>b.onclick=()=>{F.kind=b.dataset.kind;if(F.kind==='system'){const h=houses().find(h=>sameHouse(h.name,'Betgreen'));if(h)F.book=h.name}if(F.kind==='simple')F.legs=F.legs.slice(0,1);else if(F.legs.length<2)F.legs.push(newLeg(F.legs[0]));for(const k in F.al)F.al[k].m=false;rForm()});
+  $$('[data-kind]').forEach(b=>b.onclick=()=>{F.kind=b.dataset.kind;if(F.kind==='system'){const h=houses().find(h=>sameHouse(h.name,'Betgreen'));if(h)F.book=h.name}if(F.kind==='simple')F.legs=F.legs.slice(0,1);else if(F.kind==='system')while(F.legs.length<6)F.legs.push(newLeg(F.legs[F.legs.length-1]));else if(F.legs.length<2)F.legs.push(newLeg(F.legs[0]));for(const k in F.al)F.al[k].m=false;rForm()});
   $('#fbook').onchange=e=>{F.book=e.target.value;rForm()};$('#fsk')?.addEventListener('change',e=>F.sysK=e.target.value);if($('#fsk'))F.sysK=$('#fsk').value;
   $('#addleg')?.addEventListener('click',()=>{F.legs.push(newLeg(F.legs[F.legs.length-1]));for(const k in F.al)if(F.kind==='system')F.al[k].m=F.al[k].m;rForm();$$('#legs .draft').pop()?.scrollIntoView({behavior:'smooth',block:'start'})});
   $$('[data-rmleg]').forEach(b=>b.onclick=()=>{F.legs.splice(+b.dataset.rmleg,1);rForm()});
