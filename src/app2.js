@@ -43,13 +43,13 @@ function vApostas(){const m=$('#main');
 
 /* ================= FORMULÁRIO ================= */
 const lastLeg=()=>{try{return JSON.parse(localStorage.getItem('mesa_lastleg')||'null')}catch{return null}};
-function newLeg(prev){const p=prev||{};return{date:p.date||defDate(),time:p.time||'',sport:p.sport||lastLeg()?.sport||'CS2',sportX:'',ta:p.ta||'',tb:p.tb||'',market:'',marketX:'',sub:'',subX:'',player:'',opp:'',line:'',odds:'',maps:''}}
-function newForm(){return{kind:'simple',when:'pre',sysK:'',book:S.book&&houses().some(h=>sameHouse(h.name,S.book))?S.book:'1win',legs:[newLeg()],al:{}}}
+function newLeg(prev){const p=prev||{};return{date:p.date||defDate(),time:p.time||'',sport:p.sport||lastLeg()?.sport||'CS2',sportX:'',ta:p.ta||'',tb:p.tb||'',market:'',marketX:'',sub:'',subX:'',player:'',opp:'',line:'',odds:'',maps:'',when:'pre'}}
+function newForm(){return{kind:'simple',sysK:'',book:S.book&&houses().some(h=>sameHouse(h.name,S.book))?S.book:'1win',legs:[newLeg()],al:{}}}
 const legSport=l=>l.sport==='__x'?l.sportX.trim():l.sport;
 const legMarket=l=>l.market==='__x'?l.marketX.trim():l.market;
 const legSub=l=>l.sub==='__x'?l.subX.trim():l.sub;
 const needsLine=s=>!/^ml\b|dupla|classific|pênaltis|penaltis|ambas/i.test(s||'');
-const fullLeg=l=>({date:l.date,time:l.time,sport:legSport(l),ta:l.ta.trim(),tb:l.tb.trim(),market:legMarket(l),sub:legSub(l),player:l.player.trim(),opp:l.opp.trim(),line:l.line.trim()===''?'':num(l.line),odds:num(l.odds),maps:ESP.includes(legSport(l))?l.maps:''});
+const fullLeg=l=>({date:l.date,time:l.time,sport:legSport(l),ta:l.ta.trim(),tb:l.tb.trim(),market:legMarket(l),sub:legSub(l),player:l.player.trim(),opp:l.opp.trim(),line:l.line.trim()===''?'':num(l.line),odds:num(l.odds),maps:ESP.includes(legSport(l))?l.maps:'',when:l.when==='live'?'live':'pre'});
 function playersKnown(){const s=new Set();for(const b of D.bets)for(const l of legsOf(b))for(const n of[l.player,l.opp])if(n&&n.length>1)s.add(n);return[...s].sort((a,b)=>a.localeCompare(b))}
 function formAccounts(){return D.accounts.filter(a=>a.status!=='encerrada'&&sameHouse(a.house,F.book)).sort((a,b)=>accName(a).localeCompare(accName(b)))}
 function syncAl(){const n=F.legs.length;for(const a of formAccounts()){const x=F.al[a.id]=F.al[a.id]||{on:!a.limited,stake:'',m:false};
@@ -67,7 +67,7 @@ function legHTML(l,i){const sp=legSport(l),mk=legMarket(l),sb=legSub(l),t=subTyp
     else if(t==='free')who=ptxt('player','Jogador / time (opcional)')}
   const fl=fullLeg(l),nm=sp&&mk&&sb?legName(fl):'';
   return`<div class="draft" data-leg="${i}"><div class="row" style="justify-content:space-between"><div class="sel">${F.kind==='simple'?'Aposta':'Seleção '+(i+1)}</div>${F.legs.length>1?`<button type="button" class="btn ghost sm" data-rmleg="${i}">Remover</button>`:''}</div>
-   <div class="grid">${fld('Data',`<input type="date" data-l="${i}" data-k="date" value="${esc(l.date)}">`)}${fld('Horário',`<input type="time" data-l="${i}" data-k="time" value="${esc(l.time)}">`)}
+   <div class="grid">${fld('Data',`<input type="date" data-l="${i}" data-k="date" value="${esc(l.date)}">`)}${fld('Horário',`<input type="time" data-l="${i}" data-k="time" value="${esc(l.time)}">`)}${fld('Momento',`<select data-l="${i}" data-k="when">${opt([['pre','Pré-jogo'],['live','Ao vivo']],l.when||'pre')}</select>`)}
     ${fld('Esporte',`<select data-l="${i}" data-k="sport">${selO(sportsList(),l.sport,1)}</select>`)}${l.sport==='__x'?fld('Novo esporte',`<input data-l="${i}" data-k="sportX" value="${esc(l.sportX)}">`):''}
     <label class="f wide">Partida<span class="row" style="flex-wrap:nowrap"><input data-l="${i}" data-k="ta" value="${esc(l.ta)}" placeholder="${esp?'Time A':'Mandante'}" list="dlpl" autocomplete="off"><b style="color:var(--mut)">x</b><input data-l="${i}" data-k="tb" value="${esc(l.tb)}" placeholder="${esp?'Time B':'Visitante'}" list="dlpl" autocomplete="off"></span></label>
     ${fld('Mercado',`<select data-l="${i}" data-k="market"><option value="">—</option>${selO(marketsOf(sp),l.market,1)}</select>`)}${l.market==='__x'?fld('Novo mercado',`<input data-l="${i}" data-k="marketX" value="${esc(l.marketX)}">`):''}
@@ -92,7 +92,7 @@ function rForm(){const el=$('#form');if(!el)return;if(!F){el.innerHTML='';return
   const n=F.legs.length,mo=F.kind!=='simple'?F.legs.reduce((p,l)=>p*(num(l.odds)||1),1):0;
   el.innerHTML=`<section class="card"><div class="row" style="justify-content:space-between"><h2>Registrar aposta</h2><button class="btn ghost sm" id="fcancel">Fechar</button></div>
    <div class="row" style="margin:12px 0" role="radiogroup" aria-label="Tipo">${[['simple','Simples'],['multiple','Múltipla'],['system','Sistema']].map(([k,t])=>`<button type="button" class="btn ${F.kind===k?'pri':''}" data-kind="${k}" aria-pressed="${F.kind===k}">${t}</button>`).join('')}</div>
-   <div class="grid">${fld('Casa',`<select id="fbook">${opt(houses().map(h=>[h.name,h.name+' ('+SYM[h.cur]+')']),F.book)}</select>`)}${fld('Momento',`<select id="fwhen">${opt([['pre','Pré-jogo'],['live','Ao vivo']],F.when||'pre')}</select>`)}
+   <div class="grid">${fld('Casa',`<select id="fbook">${opt(houses().map(h=>[h.name,h.name+' ('+SYM[h.cur]+')']),F.book)}</select>`)}
     ${F.kind==='system'?fld(`Acertos do sistema (de ${n})`,`<input id="fsk" inputmode="numeric" value="${esc(F.sysK)}" placeholder="ex.: 3">`):''}
     ${F.kind==='multiple'&&n>1?`<div class="f" style="justify-content:end"><span class="hint">Odd total</span><b style="font-size:20px">${mo.toFixed(2).replace('.',',')}</b></div>`:''}</div>
    <div id="legs">${F.legs.map(legHTML).join('')}</div>
@@ -102,7 +102,7 @@ function rForm(){const el=$('#form');if(!el)return;if(!F){el.innerHTML='';return
    <div class="row" style="margin-top:14px"><button class="btn pri" id="fsave">Registrar aposta</button><button class="btn ghost" id="fcancel2">Cancelar</button></div></section>`;
   const close=()=>{F=null;vApostas()};$('#fcancel').onclick=close;$('#fcancel2').onclick=close;
   $$('[data-kind]').forEach(b=>b.onclick=()=>{F.kind=b.dataset.kind;if(F.kind==='system'){const h=houses().find(h=>sameHouse(h.name,'Betgreen'));if(h)F.book=h.name}if(F.kind==='simple')F.legs=F.legs.slice(0,1);else if(F.legs.length<2)F.legs.push(newLeg(F.legs[0]));for(const k in F.al)F.al[k].m=false;rForm()});
-  $('#fbook').onchange=e=>{F.book=e.target.value;rForm()};$('#fwhen').onchange=e=>{F.when=e.target.value};$('#fsk')?.addEventListener('input',e=>F.sysK=e.target.value);
+  $('#fbook').onchange=e=>{F.book=e.target.value;rForm()};$('#fsk')?.addEventListener('input',e=>F.sysK=e.target.value);
   $('#addleg')?.addEventListener('click',()=>{F.legs.push(newLeg(F.legs[F.legs.length-1]));for(const k in F.al)if(F.kind==='system')F.al[k].m=F.al[k].m;rForm();$$('#legs .draft').pop()?.scrollIntoView({behavior:'smooth',block:'start'})});
   $$('[data-rmleg]').forEach(b=>b.onclick=()=>{F.legs.splice(+b.dataset.rmleg,1);rForm()});
   $('#fsave').onclick=saveForm}
@@ -124,7 +124,7 @@ function onFormInput(e){const t=e.target;if(!F||!t.isConnected||fBusy)return;if(
     if(e.type==='change'){const pos=scrollY;fBusy=true;try{$('#fal').innerHTML=alHTML()}finally{fBusy=false}scrollTo(0,pos)}}}
 function upMulti(){if(F.kind!=='multiple')return;const b=$('#form .f b');if(b)b.textContent=F.legs.reduce((p,l)=>p*(num(l.odds)||1),1).toFixed(2).replace('.',',')}
 document.addEventListener('input',e=>{if(e.target.closest('#form'))onFormInput(e)});
-document.addEventListener('change',e=>{if(e.target.closest('#form')&&!e.target.matches('#fbook,#fwhen'))onFormInput(e)});
+document.addEventListener('change',e=>{if(e.target.closest('#form')&&!e.target.matches('#fbook'))onFormInput(e)});
 function legErrors(l,i){const fl=fullLeg(l),t=subType(fl.sport,fl.market,fl.sub),p=F.kind==='simple'?'':`Seleção ${i+1}: `;
   if(!fl.sport)return p+'escolha o esporte';if(!fl.ta||!fl.tb)return p+'preencha a partida (os dois lados)';if(!fl.market)return p+'escolha o mercado';if(!fl.sub)return p+'escolha o submercado';
   if(['duel','sum'].includes(t)&&(!fl.player||!fl.opp))return p+'preencha os dois jogadores';if(['pick','team','player'].includes(t)&&!fl.player)return p+'escolha em quem é a aposta';
@@ -138,7 +138,7 @@ async function saveForm(){const n=F.legs.length;
   const miss=accs.filter(a=>!(num(F.al[a.id].stake)>0));if(miss.length){toast('Falta o valor de: '+miss.map(accName).join(', '));return}
   const now=Date.now(),id=nid('b'),legs=F.legs.map(l=>{const fl=fullLeg(l);return{...fl,name:legName(fl),result:'pending'}});
   const ls=[...legs].sort((a,b)=>legT(a).localeCompare(legT(b)));
-  const bet={kind:F.kind,when:F.when==='live'?'live':'pre',sysK:F.kind==='system'?k:'',book:F.book,cur:curOf(F.book),legs,date:ls[0].date,time:ls[0].time,sport:legs[0].sport,odds:F.kind==='simple'?legs[0].odds:R2(legs.reduce((p,l)=>p*l.odds,1)),
+  const ws=[...new Set(legs.map(l=>l.when))];const bet={kind:F.kind,when:ws.length===1?ws[0]:'misto',sysK:F.kind==='system'?k:'',book:F.book,cur:curOf(F.book),legs,date:ls[0].date,time:ls[0].time,sport:legs[0].sport,odds:F.kind==='simple'?legs[0].odds:R2(legs.reduce((p,l)=>p*l.odds,1)),
     result:'pending',status:'on',by:ME.id,createdAt:now,at:TS(),log:[]};
   const ops=[{op:'set',c:'bets',id,v:bet}],al=[];
   for(const a of accs){const v={betId:id,accountId:a.id,clientIds:accClients(a),agentIds:a.agentIds||[],house:a.house,cur:accCur(a),kind:F.kind,stake:num(F.al[a.id].stake),odds:F.kind==='simple'?legs[0].odds:bet.odds,result:'pending',status:'on',createdAt:now};
