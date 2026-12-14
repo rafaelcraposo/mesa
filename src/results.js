@@ -46,7 +46,7 @@ function vResultados(){const m=$('#main');const st=isStaff();
   const markets=[...new Set(visBets().map(betMarket))].filter(x=>x&&x!=='—').sort();
   const books=[...new Set(visBets().map(b=>b.book).filter(Boolean))].sort();
   const leagues=[...new Set(visBets().flatMap(b=>legsOf(b).map(l=>l.league)).filter(Boolean))].sort();
-  m.innerHTML=`<div class="sec" style="margin-top:0"><h1>Resultados</h1>${isStaff()&&RF.cid?`<button class="btn sm" id="rrep">Resumo do mês</button>`:''}</div><p class="sub">${isC()?'Tudo o que foi apostado nas contas em que você participa, na sua parte.':isG()?'Resultados das contas dos seus clientes.':'Resultados de todas as contas.'} Apostas pendentes não entram.</p>
+  m.innerHTML=`<div class="sec" style="margin-top:0"><h1>Resultados</h1>${isStaff()&&RF.cid?`<button class="btn sm" id="rrep">Resumo do mês</button>`:''}</div><p class="sub">${isC()?'Tudo o que foi apostado nas suas contas.':isG()?'Resultados das contas dos seus clientes.':'Resultados de todas as contas.'} Apostas pendentes não entram.</p>
    <div class="rfil">
     <select id="rp">${opt(rPerOpts(),RF.per)}</select>
     <span id="rcus" ${RF.per==='custom'?'':'hidden'} class="rcus"><input type="date" id="rfrom" value="${RF.from}"><span>até</span><input type="date" id="rto" value="${RF.to}"></span>
@@ -165,7 +165,7 @@ function rankHTML(L){const BY={};const add=(sp,side,k,u,r)=>{const M=((BY[sp]=BY
    <div class="rkg">${tbl(BY[RKS].fav,'A favor')}${tbl(BY[RKS].con,'Contra')}</div>
    <p class="hint">"A favor": o jogador/time em quem apostamos (ex.: yuurih em "yuurih +2,5 x torzsi", ou over de kills dele). "Contra": o adversário do duelo ou o jogador/time do under. Seleções de múltiplas e sistemas contam como aposta simples de 1u (green = odd − 1; red = −1; meio green/red pela metade).</p>`}
 function betRows(L,mode){if(!L.length)return'<div class="empty">Nada no período.</div>';
-  return`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Jogo</th><th data-r="t">Aposta</th><th data-r="nl">Casa</th><th class="n">Odd</th><th data-r="nl">Resultado</th><th class="n">${isC()?'Sua parte':'Apostado'}</th><th class="n" data-r="a">${mode==='u'?'Unid.':'Lucro (R$)'}</th></tr></thead><tbody>${
+  return`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Jogo</th><th data-r="t">Aposta</th><th data-r="nl">Casa</th><th class="n">Odd</th><th data-r="nl">Resultado</th><th class="n">Apostado</th><th class="n" data-r="a">${mode==='u'?'Unid.':'Lucro (R$)'}</th></tr></thead><tbody>${
     L.slice().sort((x,y)=>byDesc(x.b,y.b)).slice(0,300).map(x=>{const b=x.b;return`<tr class="${isA()?'click':''}" ${isA()?`data-bet="${b.id}"`:''}><td>${dBR(x.d)} ${esc(legsSorted(b)[0]?.time||'')}</td><td><b>${esc(betTitle(b))}</b><div class="hint">${b.kind&&b.kind!=='simple'?esc(legsSorted(b).map(legLabel).join(' · ')):esc(betEvent(b))}</div></td><td>${esc(b.book)}</td><td class="n">${odd(betOdd(b))}</td><td>${tagRes(b.result)}</td><td class="n">${rs(x.v.st)}</td><td class="n ${cls(vv(x.v,mode))}">${fv(x.v,mode)}</td></tr>`}).join('')}</tbody></table></div>`}
 
 /* ===== fechamento do mês (para mandar ao cliente / salvar em PDF) ===== */
@@ -183,7 +183,7 @@ function reportModal(cid,ym){const c=U(cid);const months=reportMonths(cid);ym=ym
    <div id="report" class="report">
     <div class="rph"><div><div class="rpl"><span class="rf sm">R<em>·</em>F</span></div><h2>${mName(ym)}</h2><div class="hint">${esc(c.name)} · gerado em ${dtBR(Date.now())}</div></div>
      <div class="rpbig ${cls(A.pl)}"><span>Resultado das apostas</span><b>${brl(A.pl)}</b><i>${fu(A.u)} · ROI ${pc(A.st?A.pl/A.st:NaN)}</i></div></div>
-    <div class="kp">${kpi('Apostas',A.n,`${A.g} green · ${A.l} red`)}${kpi('Acerto',pc(A.g+A.l?A.g/(A.g+A.l):NaN,0).replace('+',''),`odd média ${A.n?(A.o/A.n).toFixed(2).replace('.',','):'—'}`)}${kpi('Apostado',rs(A.st),'sua parte')}${kpi('Dias com aposta',Object.keys(days).length,best.length?`melhor: ${dBR(best[0])}`:'')}</div>
+    <div class="kp">${kpi('Apostas',A.n,`${A.g} green · ${A.l} red`)}${kpi('Acerto',pc(A.g+A.l?A.g/(A.g+A.l):NaN,0).replace('+',''),`odd média ${A.n?(A.o/A.n).toFixed(2).replace('.',','):'—'}`)}${kpi('Apostado',rs(A.st))}${kpi('Dias com aposta',Object.keys(days).length,best.length?`melhor: ${dBR(best[0])}`:'')}</div>
     <h3>Dia a dia</h3>${calGrid(ym,days,'brl').replace(/ click/g,'').replace(/<p class="hint">.*?<\/p>/,'')}
     ${Object.keys(bySport).length?`<h3>Por esporte</h3><table class="rows"><tbody>${Object.entries(bySport).map(([k,v])=>{const a=agg(v);return`<tr><td><b>${esc(k)}</b></td><td class="n">${a.n} apostas</td><td class="n ${cls(a.pl)}">${pc(a.st?a.pl/a.st:NaN)}</td><td class="n ${cls(a.pl)}"><b>${brl(a.pl)}</b></td></tr>`}).join('')}</tbody></table>`:''}
     <h3>Movimentações do mês</h3><table class="rows"><tbody>
@@ -191,7 +191,7 @@ function reportModal(cid,ym){const c=U(cid);const months=reportMonths(cid);ym=ym
      <tr><td>Lucro sacado das casas</td><td class="n">${rs(f.com.filter(x=>msDay(x.t).startsWith(ym)).reduce((s,x)=>s+x.lucro,0))}</td></tr>
      <tr><td>Comissão da mesa</td><td class="n">${com?brl(-com):'R$ 0,00'}</td></tr>${custos?`<tr><td>Custos (chip, recarga, celular)</td><td class="n">${brl(-custos)}</td></tr>`:''}</tbody></table>
     <h3>Situação hoje</h3><div class="kp">${kpi('Banca atual',rs(f.banca),'contas + caixa')}${kpi('Investido',rs(f.investido))}${kpi('Resultado total',brl(f.resultado),pc(f.investido?f.resultado/f.investido:NaN),cls(f.resultado))}</div>
-    <p class="hint">Valores em R$ (contas em dólar pela cotação US$ 1 = ${rs(S.usdRate)}). Apostas mostram a sua parte. O lucro é dividido só quando há saque com lucro novo.</p></div>`);
+    <p class="hint">Valores em R$ (contas em dólar pela cotação US$ 1 = ${rs(S.usdRate)}). O lucro é dividido só quando há saque com lucro novo.</p></div>`);
   $('#rmM').onchange=e=>reportModal(cid,e.target.value);
   $('#rmP').onclick=()=>{document.body.classList.add('printing');const t=document.title;document.title=`Painel - ${c.name} - ${mName(ym)}`;setTimeout(()=>{print();document.body.classList.remove('printing');document.title=t},50)}}
 document.addEventListener('click',e=>{if(e.target.closest('#irep')&&ME)reportModal(ME.id)});

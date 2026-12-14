@@ -15,6 +15,7 @@ function legsOf(b){if(b.legs&&b.legs.length)return b.legs;const t=(b.event||'').
   return[{date:b.date,time:b.time,sport:b.sport,ta:t[0]||'',tb:t[1]||'',market:b.market,sub:b.sub,player:b.player,opp:b.opp,line:b.line,odds:b.odds,maps:b.maps,result:b.kind==='system'?b.result:b.result,name:b.raw||''}]}
 const legT=l=>(l.date||'')+' '+(l.time||'99:99');
 const legsSorted=b=>[...legsOf(b)].sort((x,y)=>legT(x).localeCompare(legT(y)));
+const cShare=(a,cid)=>{const v=AF[a.accountId]?.share(cid);return v==null||!isFinite(v)?1:v};
 const legLabel=l=>l.manualName||!l.sub?(l.name||legName(l)):(legName(l)||l.name);
 const multiOdd=b=>legsOf(b).reduce((p,l)=>p*(num(l.odds)||1),1);
 const betTitle=b=>b.kind==='system'?`Sistema ${b.sysK||'?'}/${legsOf(b).length}`:b.kind==='multiple'?`Múltipla · ${legsOf(b).length} seleções`:legLabel(legsOf(b)[0]);
@@ -173,12 +174,12 @@ async function saveForm(){if(F.editId)return saveEdit();const n=F.legs.length;
   F=null;vApostas();notify(msgNew({id,...bet},al))}
 function legsTxt(b){return legsSorted(b).map(l=>`${b.kind==='simple'?'':'• '}${legLabel(l)} @${odd(l.odds)}${l.ta?` (${l.ta} x ${l.tb}${l.time?' '+l.time:''})`:''}`).join('\n')}
 function msgNew(b,al){const out=[],head=b.kind==='simple'?'🎯 Nova aposta':b.kind==='multiple'?`🎯 Nova múltipla · odd ${odd(b.odds)}`:`🎯 Novo sistema ${b.sysK}/${legsOf(b).length}`;
-  for(const a of al)for(const cid of a.clientIds||[]){const c=U(cid);if(wants(c,'novas'))out.push({chat:c.tg.chat,text:`${head}\n${legsTxt(b)}\nConta ${a.house}${(a.clientIds||[]).length>1?' (compartilhada)':''}: ${mc(a.stake,a.cur)}`})}
+  for(const a of al)for(const cid of a.clientIds||[]){const c=U(cid);if(wants(c,'novas'))out.push({chat:c.tg.chat,text:`${head}\n${legsTxt(b)}\nConta ${a.house}: ${mc(num(a.stake)*cShare(a,cid),a.cur)}`})}
   const byAg={};for(const a of al)for(const g of a.agentIds||[])(byAg[g]=byAg[g]||[]).push(a);
   for(const g in byAg){const ag=U(g);if(wants(ag,'novas'))out.push({chat:ag.tg.chat,text:`${head}\n${legsTxt(b)}\n`+byAg[g].map(a=>`• ${accName(ACC(a.accountId))} (${(a.clientIds||[]).map(uname).join(', ')}): ${mc(a.stake,a.cur)}`).join('\n')})}
   return out}
 function msgSettle(b,al){const out=[],r=b.result,ic=r==='win'||r==='hw'?'✅':r==='loss'||r==='hl'?'❌':r==='done'?'🏁':'↩️',t=betTitle(b);
-  for(const a of al){const p=allocPL(a);for(const cid of a.clientIds||[]){const c=U(cid);if(wants(c,'encerradas'))out.push({chat:c.tg.chat,text:`${ic} ${t}\nResultado na conta ${a.house}: ${mcs(p,a.cur)}`})}}
+  for(const a of al){const p=allocPL(a);for(const cid of a.clientIds||[]){const c=U(cid);if(wants(c,'encerradas'))out.push({chat:c.tg.chat,text:`${ic} ${t}\nResultado na conta ${a.house}: ${mcs(p*cShare(a,cid),a.cur)}`})}}
   const byAg={};for(const a of al)for(const g of a.agentIds||[])(byAg[g]=byAg[g]||[]).push(a);
   for(const g in byAg){const ag=U(g);if(wants(ag,'encerradas'))out.push({chat:ag.tg.chat,text:`${ic} ${t}\n`+byAg[g].map(a=>`• ${accName(ACC(a.accountId))}: ${mcs(allocPL(a),a.cur)}`).join('\n')})}
   return out}
@@ -194,7 +195,7 @@ function rPend(){const el=$('#plist');if(!el)return;
   let h='',last='';const late=l=>l.date<today()||(l.date===today()&&l.time&&l.time<nowHM());
   for(const b of L){const d=betKey(b).slice(0,10);if(d!==last){last=d;h+=`<div class="day"><span>${dayLabel(d)}</span><span>${L.filter(x=>betKey(x).slice(0,10)===d).length}</span></div>`}
     const al=liveAllocs(b.id),s=sumAl(al),legs=legsSorted(b),idx=l=>legsOf(b).indexOf(l);
-    const meta=isC()?`${esc(b.book)} · sua parte ${rs(s.st)}`:`${esc(b.book)} · ${al.length} conta${al.length===1?'':'s'}${isG()?' dos seus clientes':''} · ${curTotals(al)}`;
+    const meta=isC()?`${esc(b.book)} · ${rs(s.st)}`:`${esc(b.book)} · ${al.length} conta${al.length===1?'':'s'}${isG()?' dos seus clientes':''} · ${curTotals(al)}`;
     if(b.kind==='simple'||!b.kind){const l=legs[0];
       h+=`<div class="pc click" data-bet="${b.id}"><div class="pt">${esc(l.time||'--:--')}</div><div class="pm"><b>${esc(legLabel(l))}</b><span>${meta} · odd ${odd(l.odds)}</span><span>${esc(betEvent(b))}${late(l)?' · <b style="display:inline;color:var(--pri)">em andamento</b>':''}</span></div>
        ${isA()?`<div class="rbs">${rbtns(b.id,0)}</div>`:''}</div>`;continue}
@@ -265,10 +266,10 @@ function betModal(id){const b=D.bets.find(x=>x.id===id);if(!b)return;const al=al
   const legRows=legs.map((l,i)=>`<tr data-li="${i}"><td>${dBR(l.date)} ${esc(l.time)}</td><td>${ed?`<input data-lk="name" value="${esc(legLabel(l))}">`:`<b>${esc(legLabel(l))}</b>`}<div class="hint">${esc(l.sport)} · ${esc(l.ta)} x ${esc(l.tb)} · ${esc(l.sub)}</div></td>
     <td class="n">${ed?`<input class="w" data-lk="odds" inputmode="decimal" value="${esc(l.odds)}">`:odd(l.odds)}</td><td>${ed?`<select data-lk="result">${opt(Object.entries(RES).filter(([k])=>!['done','canceled'].includes(k)),l.result||'pending')}</select>`:tagRes(l.result||'pending')}</td></tr>`).join('');
   const multi=b.kind&&b.kind!=='simple';
-  const alRows=al.map(a=>{const ac=ACC(a.accountId),cur=a.cur||accCur(ac);return`<tr data-aid="${a.id}"><td>${ed?`<input type="checkbox" data-k="on" ${allocOn(a)?'checked':''} style="width:20px;min-height:0" aria-label="Valendo">`:''}</td><td><b>${esc(accName(ac))}</b><div class="hint">${esc((a.clientIds||[]).map(uname).join(', '))}</div></td>
-    <td>${ed?`<input class="w" data-k="stake" inputmode="decimal" value="${esc(a.stake)}">`:mc(a.stake,cur)}</td>
-    ${multi?`<td>${ed?`<input class="w" data-k="ret" inputmode="decimal" value="${a.ret??''}" placeholder="automático">`:a.ret!=null&&a.ret!==''?mc(a.ret,cur):'—'}</td>`:`<td>${ed?`<input class="w" data-k="odds" inputmode="decimal" value="${esc(a.odds)}">`:odd(a.odds)}</td>`}
-    <td class="n ${cls(allocPL(a))}">${allocDone(a)?mcs(allocPL(a),cur):allocOn(a)?'':'fora'}</td></tr>`}).join('');
+  const alRows=al.map(a=>{const ac=ACC(a.accountId),cur=a.cur||accCur(ac),w=isC()?cShare(a,ME.id):1;return`<tr data-aid="${a.id}"><td>${ed?`<input type="checkbox" data-k="on" ${allocOn(a)?'checked':''} style="width:20px;min-height:0" aria-label="Valendo">`:''}</td><td><b>${esc(isC()?ac?.house||a.house:accName(ac))}</b>${isC()?'':`<div class="hint">${esc((a.clientIds||[]).map(uname).join(', '))}</div>`}</td>
+    <td>${ed?`<input class="w" data-k="stake" inputmode="decimal" value="${esc(a.stake)}">`:mc(num(a.stake)*w,cur)}</td>
+    ${multi?`<td>${ed?`<input class="w" data-k="ret" inputmode="decimal" value="${a.ret??''}" placeholder="automático">`:a.ret!=null&&a.ret!==''?mc(num(a.ret)*w,cur):'—'}</td>`:`<td>${ed?`<input class="w" data-k="odds" inputmode="decimal" value="${esc(a.odds)}">`:odd(a.odds)}</td>`}
+    <td class="n ${cls(allocPL(a))}">${allocDone(a)?mcs(allocPL(a)*w,cur):allocOn(a)?'':'fora'}</td></tr>`}).join('');
   openModal(head+`<h3>${multi?'Seleções':'Aposta'}</h3><div class="scroll"><table class="${ed?'alloc':'rows'}" id="blegs"><thead><tr><th data-r="nl">Jogo</th><th data-r="t">Nome</th><th class="n">Odd</th><th data-r="a">Resultado</th></tr></thead><tbody>${legRows}</tbody></table></div>
    <h3 style="margin-top:14px">Contas</h3><div class="scroll"><table class="${ed?'alloc':'rows'}" id="bal"><thead><tr><th></th><th data-r="t">Conta</th><th>Valor</th><th>${multi?'Retorno':'Odd'}</th><th class="n" data-r="a">Resultado</th></tr></thead><tbody>${alRows}</tbody></table></div>
    ${multi&&ed?'<p class="hint">O retorno é calculado pelas seleções. Preencha só se a casa pagou diferente.</p>':''}
@@ -306,7 +307,7 @@ function perOpts(){const cur=today().slice(0,7);const ms=[...new Set(visBets().m
 function inPer(d,p){if(p==='all')return true;if(p.startsWith('M:'))return(d||'').slice(0,7)===p.slice(2);const t=today();const from=p==='m'?t.slice(0,8)+'01':p==='y'?t.slice(0,5)+'01-01':addDays(t,-(+p)+1);return(d||'')>=from}
 function unitPL(b){let pl=0,u=0;for(const a of liveAllocs(b.id)){const ac=ACC(a.accountId);if(!ac)continue;const un=accUnit({...ac,cur:accCur(ac)},D);if(!un)continue;pl+=allocPL(a)/un;u++}return u?pl/u:0}
 function vHist(){const m=$('#main');
-  m.innerHTML=`<h1>Histórico</h1><p class="sub">${isC()?'Apostas feitas nas contas em que você participa. Valores em R$ (sua parte estimada).':isG()?'Apostas nas contas dos seus clientes. Totais em R$ pela cotação atual.':'Todas as apostas. Totais em R$ pela cotação atual.'}</p>
+  m.innerHTML=`<h1>Histórico</h1><p class="sub">${isC()?'Apostas feitas nas suas contas. Valores em R$.':isG()?'Apostas nas contas dos seus clientes. Totais em R$ pela cotação atual.':'Todas as apostas. Totais em R$ pela cotação atual.'}</p>
    <div class="filters" style="margin-top:14px"><input id="hq" placeholder="Buscar jogador, time, casa…" value="${esc(HF.q)}"><select id="hp">${opt(perOpts(),HF.per)}</select><select id="hs">${opt([['','Todos esportes'],...sportsList().map(s=>[s,s])],HF.sport)}</select></div><div id="hk"></div><div id="hl"></div>`;
   $('#hq').oninput=e=>{HF.q=e.target.value;rHist()};$('#hp').onchange=e=>{HF.per=e.target.value;rHist()};$('#hs').onchange=e=>{HF.sport=e.target.value;rHist()};rHist()}
 function rHist(){const q=nz(HF.q);
@@ -314,5 +315,5 @@ function rHist(){const q=nz(HF.q);
   let st=0,pl=0,g=0,r=0,u=0;for(const b of L){if(b.status==='canceled')continue;const s=sumAl(liveAllocs(b.id));st+=s.st;pl+=s.pl;if(s.pl>0.004)g++;else if(s.pl<-0.004)r++;u+=unitPL(b)}
   $('#hk').innerHTML=`<div class="kp"><div class="big"><span>Resultado ${isC()?'seu ':''}no período</span><b class="${cls(pl)}">${brl(pl)}</b><span>ROI ${pc(st?pl/st:NaN)} sobre ${rs(st)} apostados</span></div>
    <div><span>Apostas</span><b>${L.length}</b><span>${g} com lucro · ${r} com prejuízo</span></div><div><span>Resultado em unidades</span><b class="${cls(u)}">${fu(u)}</b><span>pela unidade de cada conta</span></div></div>`;
-  $('#hl').innerHTML=L.length?`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Jogo</th><th data-r="t">Aposta</th><th data-r="nl">Casa</th><th class="n">Odd</th><th data-r="nl">Resultado</th><th class="n">${isC()?'Sua parte':'Apostado'}</th><th class="n" data-r="a">Lucro (R$)</th></tr></thead><tbody>${L.map(b=>{const al=liveAllocs(b.id),s=sumAl(al);
+  $('#hl').innerHTML=L.length?`<div class="scroll"><table class="rows"><thead><tr><th data-r="nl">Jogo</th><th data-r="t">Aposta</th><th data-r="nl">Casa</th><th class="n">Odd</th><th data-r="nl">Resultado</th><th class="n">Apostado</th><th class="n" data-r="a">Lucro (R$)</th></tr></thead><tbody>${L.map(b=>{const al=liveAllocs(b.id),s=sumAl(al);
     return`<tr class="click" data-bet="${b.id}"><td>${dBR(betDay(b))} ${esc(legsSorted(b)[0]?.time||'')}</td><td><b>${esc(betTitle(b))}</b><div class="hint">${b.kind&&b.kind!=='simple'?esc(legsSorted(b).map(legLabel).join(' · ')):esc(betEvent(b))}</div></td><td>${esc(b.book)}</td><td class="n">${odd(b.kind&&b.kind!=='simple'?b.odds:legsOf(b)[0].odds)}</td><td>${tagRes(b.status==='canceled'?'canceled':b.result)}</td><td class="n">${isC()?rs(s.st):curTotals(al)}</td><td class="n ${cls(s.pl)}">${b.status==='canceled'?'—':brl(s.pl)}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nada neste período.</div>'}

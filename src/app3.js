@@ -38,7 +38,7 @@ function extratoRows(cid){const f=FIN[cid];const rows=[];
   for(const l of D.ledger.filter(x=>x.clientId===cid||(x.type==='ajuste'&&(x.clientIds||[]).includes(cid)))){const{a,cur}=legDesc(l),acc=a?' · '+accName(a):'';
     if(l.type==='deposito')rows.push({t:ledT(l),l,txt:'Depósito na casa'+acc,v:-brlOf(l,cur,S),note:[cur==='USD'?`${mc(l.amount,cur)} na conta`:'',l.note].filter(Boolean).join(' · '),by:l.by,void:l.void});
     else if(l.type==='saque')rows.push({t:ledT(l),l,txt:'Saque da casa'+acc,v:brlOf(l,cur,S),note:[cur==='USD'?`${mc(l.amount,cur)} da conta`:'',l.note].filter(Boolean).join(' · '),by:l.by,void:l.void});
-    else if(l.type==='ajuste'){const n=a?accClients(a).length:1,part=n>1?num(l.amount)*(AF[a.id]?.share(cid)??1/n):num(l.amount);rows.push({t:ledT(l),l,txt:'Correção de saldo'+acc,v:null,info:mcs(part,cur),cls:part<0?'neg':'pos',note:[n>1?'sua parte':'',l.note?'motivo: '+l.note:''].filter(Boolean).join(' · '),by:l.by,void:l.void})}
+    else if(l.type==='ajuste'){const n=a?accClients(a).length:1,part=n>1?num(l.amount)*(AF[a.id]?.share(cid)??1/n):num(l.amount);rows.push({t:ledT(l),l,txt:'Correção de saldo'+acc,v:null,info:mcs(part,cur),cls:part<0?'neg':'pos',note:l.note?'motivo: '+l.note:'',by:l.by,void:l.void})}
     else if(l.type==='perda')rows.push({t:ledT(l),l,txt:'Prejuízo da conta encerrada'+acc,v:null,info:rs(l.amount),note:'Será recuperado antes de nova comissão'+(l.note?' · '+l.note:''),by:l.by,void:l.void});
     else rows.push({t:ledT(l),l,txt:LT[l.type]+(l.costKind?' · '+l.costKind:''),v:['retirada','custo'].includes(l.type)?-num(l.amount):num(l.amount),note:l.note,by:l.by,void:l.void})}
   for(const c of f.com)rows.push({t:c.t+1e-3,txt:`Divisão de lucro · ${accName(ACC(c.acc))}`,v:-(c.base-c.cli),note:`Lucro no saque ${rs(c.lucro)}${c.rec>0.004?`, ${rs(c.rec)} recuperou prejuízo`:''}; ${rs(c.base)} dividido: ${rs(c.cli)} seu, ${rs(c.base-c.cli)} comissão`});
@@ -108,7 +108,7 @@ function saqueModal(accId){const a=ACC(accId),af=AF[accId],cur=accCur(a),ids=acc
     const g=nid('g'),now=Date.now(),ops=[];let acc=0;
     parts.forEach((p,i)=>{const b=i===parts.length-1?R2(brlTot-acc):R2(brlTot*p.v/tot);acc+=b;const c=U(p.id);
       ops.push({op:'set',c:'ledger',id:nid('l'),v:{clientId:p.id,clientIds:ids,agentIds:a.agentIds||[],accountId:a.id,cur,type:'saque',amount:p.v,brl:b,group:g,date:val(f,'date')||today(),time:val(f,'time'),note:val(f,'note'),by:ME.id,createdAt:now}})});
-    if(await save(ops,'Saque registrado')){closeModal();for(const p of parts){const c=U(p.id);if(wants(c,'extrato'))notify([{chat:c.tg.chat,text:`💰 Saque da conta ${a.house}: sua parte ${mc(p.v,cur)}\nRegistrado por ${ME.name}`}])}}}}
+    if(await save(ops,'Saque registrado')){closeModal();for(const p of parts){const c=U(p.id);if(wants(c,'extrato'))notify([{chat:c.tg.chat,text:`💰 Saque da conta ${a.house}: ${mc(p.v,cur)}\nRegistrado por ${ME.name}`}])}}}}
 
 /* ---- contas ---- */
 function accModal(id,preClients){const a=id?ACC(id):null,p=id?PRIV(id):{};const myClients=clients();const sel=new Set(a?accClients(a):(preClients||[]));
@@ -398,7 +398,7 @@ function vInicio(){const f=FIN[ME.id];if(!f){$('#main').innerHTML='<div class="e
    <div style="margin-top:14px">${finKPIs(f,false)}</div>
    <div class="kp">${kpi('Lucro sacado',rs(f.lucroReal))}${kpi('Comissões descontadas',rs(f.comTot))}${f.carry>0.004?kpi('Prejuízo a recuperar',rs(f.carry),'antes de nova comissão','neg'):''}</div>
    <div class="sec"><h2>Suas contas abertas</h2></div>
-   ${open.length?`<div class="lc">${open.map(a=>`<div class="cc" style="cursor:default"><b>${esc(a.house)}</b>${a.shared?` <span class="tag t-ok">compartilhada · sua parte ${Math.round(a.share*100)}%</span>`:''}<div class="l">Saldo livre${a.shared?' da conta':''}<em>${mc(a.saldo,a.cur)}</em></div><div class="l">Em jogo<em>${mc(a.emJogo,a.cur)}</em></div><div class="l">Sua parte em R$<em>${rs(a.myPatrBRL)}</em></div></div>`).join('')}</div>`:'<div class="empty">Nenhuma conta aberta no momento.</div>'}
+   ${open.length?`<div class="lc">${open.map(a=>`<div class="cc" style="cursor:default"><b>${esc(a.house)}</b><div class="l">Saldo livre<em>${mc(a.saldo*(a.shared?a.share:1),a.cur)}</em></div><div class="l">Em jogo<em>${mc(a.emJogo*(a.shared?a.share:1),a.cur)}</em></div><div class="l">Em R$<em>${rs(a.myPatrBRL)}</em></div></div>`).join('')}</div>`:'<div class="empty">Nenhuma conta aberta no momento.</div>'}
    <div class="sec"><h2>Apostas pendentes</h2><a class="hint" href="#apostas">ver todas (${pend})</a></div><div id="plist"></div><span id="psum" hidden></span>
    <p class="hint" style="margin-top:20px">Como lemos os números: aposta pendente não é prejuízo, o valor fica "em jogo". O lucro é dividido só quando há saque de uma casa com lucro novo; prejuízo de conta encerrada é recuperado antes de qualquer comissão. Contas em dólar aparecem em R$ pela cotação US$ 1 = ${rs(S.usdRate)}.</p>`;
   rPend()}
