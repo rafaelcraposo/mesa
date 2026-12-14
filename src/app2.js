@@ -85,7 +85,7 @@ function alHTML(){syncAl();const accs=formAccounts(),n=F.legs.length;
      <td><input class="w" data-a="${a.id}" data-ak="stake" inputmode="decimal" value="${esc(x.stake)}" placeholder="${SYM[cur]}"></td></tr>`}).join('');
   const on=accs.filter(a=>F.al[a.id].on),miss=on.filter(a=>String(F.al[a.id].stake).trim()==='').length;
   const tot={};for(const a of on){const c=accCur(a);tot[c]=(tot[c]||0)+num(F.al[a.id].stake)}
-  return`<h3 style="margin-top:14px">Contas que fizeram a aposta</h3><p class="hint">${F.kind==='multiple'?'Múltipla: digite o valor de cada conta.':F.kind==='system'?`Sistema: padrão = 2/3 da unidade × ${n} apostas.`:'Padrão = unidade da conta (soma das unidades dos clientes dela).'} Desmarque quem ficou de fora e ajuste o valor real.</p>
+  return`<h3 style="margin-top:14px">Contas que fizeram a aposta</h3><p class="hint">${F.kind==='multiple'?'Múltipla: digite o valor de cada conta.':F.kind==='system'?`Sistema: padrão = 2/3 da unidade × ${n} apostas.`:'Padrão = unidade definida em cada conta.'} Desmarque quem ficou de fora e ajuste o valor real.</p>
    <div class="scroll"><table class="alloc"><thead><tr><th></th><th>Conta</th><th>Unidade</th><th>Valor</th></tr></thead><tbody>${rows}</tbody></table></div>
    <p class="hint">${on.length} conta${on.length===1?'':'s'} · ${Object.entries(tot).map(([c,v])=>mc(v,c)).join(' + ')||'—'}${miss?` · <span class="neg">falta o valor de ${miss}</span>`:''}</p>`}
 function rForm(){const el=$('#form');if(!el)return;if(!F){el.innerHTML='';return}

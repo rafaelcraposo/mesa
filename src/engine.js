@@ -87,6 +87,6 @@ function clientFin(user,D,S,admins,AF){const cid=user.id,agents=user.agentIds||[
   const caixa=aportes-retiradas-depBRL+saqBRL-custos-comTot,banca=contas+caixa,investido=aportes-retiradas;
   return{cid,acc:A,evs,com,aportes:R2(aportes),retiradas:R2(retiradas),custos:R2(custos),caixa:R2(caixa),contas:R2(contas),banca:R2(banca),investido:R2(investido),
     resultado:R2(banca-investido),emJogo:R2(emJogo),saldoContas:R2(saldo),lucroReal:R2(lucroReal),perdas:R2(perdas),recup:R2(recup),carry:R2(carry),comTot:R2(comTot),cliPart:R2(cliPart)}}
-/* unidade padrão de uma conta = soma das unidades dos clientes dela, na moeda da conta */
-function accUnit(ac,D){const k=(ac.cur||'BRL')==='USD'?'unitUSD':'unitBRL';return R2(accClients(ac).reduce((s,id)=>s+nnum((D.users.find(u=>u.id===id)||{})[k]),0))}
+/* unidade padrão de uma conta: a definida na própria conta (contas antigas sem ela: soma das unidades antigas dos clientes) */
+function accUnit(ac,D){if(nnum(ac.unit)>0)return R2(nnum(ac.unit));const k=(ac.cur||'BRL')==='USD'?'unitUSD':'unitBRL';return R2(accClients(ac).reduce((s,id)=>s+nnum((D.users.find(u=>u.id===id)||{})[k]),0))}
 function defaultStake(kind,unit,n){if(kind==='multiple')return'';if(kind==='system')return R2(unit*2/3*(n||1));return R2(unit)}

@@ -19,7 +19,7 @@ function betVal(b){const cid=rCid();let st=0,pl=0,uSum=0,uN=0,n=0;
     if(cid&&!accClients(ac).includes(cid))continue;
     const cur=a.cur||accCur(ac),rt=rateOf(cur,S),w=cid?(AF[ac.id]?.share(cid)??1):1,p=allocPL(a);
     st+=num(a.stake)*rt*w;pl+=p*rt*w;n++;
-    if(cid){uSum+=p*w/unitOfClient(cid,cur);uN=1}else{const un=accUnit({...ac,cur},D);if(un){uSum+=p/un;uN++}}}
+    const un=accUnit({...ac,cur},D);if(cid){uSum+=un?p/un:p*w/unitOfClient(cid,cur);uN=1}else if(un){uSum+=p/un;uN++}}
   return{st,pl,u:cid?uSum:(uN?uSum/uN:0),n}}
 function perRange(){const t=today();const p=RF.per;
   if(p==='all')return['0000','9999'];if(p==='custom')return[RF.from||'0000',RF.to||'9999'];if(p.startsWith('M:'))return[p.slice(2)+'-01',p.slice(2)+'-31'];
