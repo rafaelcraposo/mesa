@@ -32,7 +32,7 @@ const CU=()=>S.custom||{sports:[],markets:{},subs:{}};
 const sportsList=()=>[...new Set([...SPORTS_BASE,...(CU().sports||[])])];
 const marketsOf=sp=>[...new Set([...(CAT[sp]||[]).map(x=>x.m),...((CU().markets||{})[sp]||[])])];
 const mkInfo=(sp,m)=>(CAT[sp]||[]).find(x=>x.m===m);
-function subsOf(sp,m){const base=(mkInfo(sp,m)?.subs)||[];const add=((CU().subs||{})[sp+'|'+m]||[]);const seen=new Set();return[...base,...add].filter(([s])=>!seen.has(s)&&seen.add(s))}
+function subsOf(sp,m){const base=(mkInfo(sp,m)?.subs)||[];const add=((CU().subs||{})[sp+'|'+m]||[]).map(x=>Array.isArray(x)?x:[x.n,x.t]);const seen=new Set();return[...base,...add].filter(([s])=>!seen.has(s)&&seen.add(s))}
 function subType(sp,m,s){const f=subsOf(sp,m).find(x=>x[0]===s);if(f)return f[1];
   const l=(s||'').toLowerCase();if(/somad/.test(l))return'sum';if(/duel|comparativ/.test(l))return ESP.includes(sp)?'duel':'pick';
   if(/handicap|^ml\b/.test(l))return'pick';if(/ time\b/.test(l))return'team';if(/^(over|under)/.test(l))return ESP.includes(sp)?'player':'game';return'free'}

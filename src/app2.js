@@ -153,9 +153,9 @@ async function saveForm(){const n=F.legs.length;
     ops.push({op:'set',c:'allocs',id:id+'_'+a.id,v});al.push(v)}
   /* esporte/mercado/submercado novos entram nas opções */
   const cu=JSON.parse(JSON.stringify(CU()));let ch=false;
-  for(const l of legs){if(!sportsList().includes(l.sport)){(cu.sports=cu.sports||[]).push(l.sport);ch=true}
-    cu.markets=cu.markets||{};if(!marketsOf(l.sport).includes(l.market)){(cu.markets[l.sport]=cu.markets[l.sport]||[]).push(l.market);ch=true}
-    cu.subs=cu.subs||{};if(!subsOf(l.sport,l.market).some(x=>x[0]===l.sub)){const kk=l.sport+'|'+l.market;(cu.subs[kk]=cu.subs[kk]||[]).push([l.sub,subType(l.sport,l.market,l.sub)]);ch=true}}
+  for(const l of legs){if(!sportsList().includes(l.sport)&&!(cu.sports||[]).includes(l.sport)){(cu.sports=cu.sports||[]).push(l.sport);ch=true}
+    cu.markets=cu.markets||{};if(!marketsOf(l.sport).includes(l.market)&&!((cu.markets||{})[l.sport]||[]).includes(l.market)){(cu.markets[l.sport]=cu.markets[l.sport]||[]).push(l.market);ch=true}
+    cu.subs=cu.subs||{};const kk=l.sport+'|'+l.market;if(!subsOf(l.sport,l.market).some(x=>x[0]===l.sub)&&!(cu.subs[kk]||[]).some(x=>(Array.isArray(x)?x[0]:x.n)===l.sub)){(cu.subs[kk]=cu.subs[kk]||[]).push({n:l.sub,t:subType(l.sport,l.market,l.sub)});ch=true}}
   if(ch)ops.push({op:'set',c:'meta',id:'settings',v:{custom:cu},merge:true});
   try{localStorage.setItem('mesa_lastleg',JSON.stringify({sport:legs[legs.length-1].sport}))}catch{}
   if(!await save(ops,F.kind==='simple'?'Aposta registrada':F.kind==='multiple'?'Múltipla registrada':'Sistema registrado'))return;

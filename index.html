@@ -406,7 +406,7 @@ const CU=()=>S.custom||{sports:[],markets:{},subs:{}};
 const sportsList=()=>[...new Set([...SPORTS_BASE,...(CU().sports||[])])];
 const marketsOf=sp=>[...new Set([...(CAT[sp]||[]).map(x=>x.m),...((CU().markets||{})[sp]||[])])];
 const mkInfo=(sp,m)=>(CAT[sp]||[]).find(x=>x.m===m);
-function subsOf(sp,m){const base=(mkInfo(sp,m)?.subs)||[];const add=((CU().subs||{})[sp+'|'+m]||[]);const seen=new Set();return[...base,...add].filter(([s])=>!seen.has(s)&&seen.add(s))}
+function subsOf(sp,m){const base=(mkInfo(sp,m)?.subs)||[];const add=((CU().subs||{})[sp+'|'+m]||[]).map(x=>Array.isArray(x)?x:[x.n,x.t]);const seen=new Set();return[...base,...add].filter(([s])=>!seen.has(s)&&seen.add(s))}
 function subType(sp,m,s){const f=subsOf(sp,m).find(x=>x[0]===s);if(f)return f[1];
   const l=(s||'').toLowerCase();if(/somad/.test(l))return'sum';if(/duel|comparativ/.test(l))return ESP.includes(sp)?'duel':'pick';
   if(/handicap|^ml\b/.test(l))return'pick';if(/ time\b/.test(l))return'team';if(/^(over|under)/.test(l))return ESP.includes(sp)?'player':'game';return'free'}
@@ -438,7 +438,7 @@ const QS=new URLSearchParams(location.search);
 const DEMO=QS.has('demo');
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 /* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
-const BUILD='1797257604';
+const BUILD='1797257795';
 async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
   if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!F&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
 if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
@@ -778,9 +778,9 @@ async function saveForm(){const n=F.legs.length;
     ops.push({op:'set',c:'allocs',id:id+'_'+a.id,v});al.push(v)}
   /* esporte/mercado/submercado novos entram nas opções */
   const cu=JSON.parse(JSON.stringify(CU()));let ch=false;
-  for(const l of legs){if(!sportsList().includes(l.sport)){(cu.sports=cu.sports||[]).push(l.sport);ch=true}
-    cu.markets=cu.markets||{};if(!marketsOf(l.sport).includes(l.market)){(cu.markets[l.sport]=cu.markets[l.sport]||[]).push(l.market);ch=true}
-    cu.subs=cu.subs||{};if(!subsOf(l.sport,l.market).some(x=>x[0]===l.sub)){const kk=l.sport+'|'+l.market;(cu.subs[kk]=cu.subs[kk]||[]).push([l.sub,subType(l.sport,l.market,l.sub)]);ch=true}}
+  for(const l of legs){if(!sportsList().includes(l.sport)&&!(cu.sports||[]).includes(l.sport)){(cu.sports=cu.sports||[]).push(l.sport);ch=true}
+    cu.markets=cu.markets||{};if(!marketsOf(l.sport).includes(l.market)&&!((cu.markets||{})[l.sport]||[]).includes(l.market)){(cu.markets[l.sport]=cu.markets[l.sport]||[]).push(l.market);ch=true}
+    cu.subs=cu.subs||{};const kk=l.sport+'|'+l.market;if(!subsOf(l.sport,l.market).some(x=>x[0]===l.sub)&&!(cu.subs[kk]||[]).some(x=>(Array.isArray(x)?x[0]:x.n)===l.sub)){(cu.subs[kk]=cu.subs[kk]||[]).push({n:l.sub,t:subType(l.sport,l.market,l.sub)});ch=true}}
   if(ch)ops.push({op:'set',c:'meta',id:'settings',v:{custom:cu},merge:true});
   try{localStorage.setItem('mesa_lastleg',JSON.stringify({sport:legs[legs.length-1].sport}))}catch{}
   if(!await save(ops,F.kind==='simple'?'Aposta registrada':F.kind==='multiple'?'Múltipla registrada':'Sistema registrado'))return;
