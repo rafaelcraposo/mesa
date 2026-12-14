@@ -155,6 +155,35 @@ Remo|clube do remo
 Santa Cruz|santa|cobra coral
 São Bernardo|sao bernardo|sao bernardo fc
 Sport|sport recife|leao da ilha`,
+'Campeonato Argentino':`Argentinos Juniors|argentinos|argentinos jrs
+Atlético Tucumán|atletico tucuman|decano
+Banfield
+Barracas Central|barracas
+Belgrano|belgrano cordoba|pirata
+Boca Juniors|boca|boca jrs|xeneize
+Central Córdoba|central cordoba|central cordoba sde
+Defensa y Justicia|defensa|defensa justicia|halcon
+Deportivo Riestra|riestra
+Estudiantes La Plata|estudiantes|estudiantes lp|pincha
+Gimnasia La Plata|gimnasia lp|gimnasia la plata|lobo
+Gimnasia Mendoza|gimnasia mendoza
+Godoy Cruz|godoy cruz|tomba
+Huracán|huracan|globo
+Independiente|rojo|independiente avellaneda
+Independiente Rivadavia|independiente rivadavia|lepra mendoza
+Instituto|instituto cordoba
+Lanús|lanus|granate
+Newell's Old Boys|newells|newell s|newells old boys
+Platense
+Racing Club|racing|racing avellaneda|racing club avellaneda
+River Plate|river|millonarios arg
+Rosario Central|central|rosario
+San Lorenzo|ciclon|san lorenzo de almagro
+Sarmiento|sarmiento junin
+Talleres|talleres cordoba
+Tigre
+Unión|union santa fe|union sf
+Vélez Sarsfield|velez|velez sarsfield|fortin`,
 'Champions League':`Paris Saint-Germain
 Aston Villa
 Arsenal
@@ -263,8 +292,204 @@ Riga|riga fc
 Lincoln Red Imps|lincoln
 Kauno Žalgiris|kauno zalgiris
 KuPS|kuopio`};
-const DOMESTIC=['Premier League','La Liga','Calcio','Bundesliga','Ligue 1','Primeira Liga','Brasileirão - Série A','Brasileirão - Série B'];
+const DOMESTIC=['Premier League','La Liga','Calcio','Bundesliga','Ligue 1','Primeira Liga','Brasileirão - Série A','Brasileirão - Série B','Campeonato Argentino'];
 const UEFA_COMPS=['Champions League','Europa League','Conference League'];
+
+/* clubes brasileiros fora das Séries A e B (para estaduais e Copa do Brasil), por estado; e o estado dos times das Séries A e B */
+const BR_UF={'Athletico-PR':'PR','Atlético-MG':'MG','Bahia':'BA','Bragantino':'SP','Corinthians':'SP','Coritiba':'PR','Cruzeiro':'MG','Flamengo':'RJ','Fluminense':'RJ','Fortaleza':'CE','Grêmio':'RS','Juventude':'RS','Mirassol':'SP','Novorizontino':'SP','Palmeiras':'SP','Santos':'SP','São Paulo':'SP','Vasco':'RJ','Vila Nova':'GO','Vitória':'BA',
+ 'Athletic Club MG':'MG','Atlético-GO':'GO','Botafogo':'RJ','Botafogo-SP':'SP','Ceará':'CE','Chapecoense':'SC','CRB':'AL','Criciúma':'SC','Cuiabá':'MT','Ferroviária':'SP','Goiás':'GO','Internacional':'RS','Inter de Limeira':'SP','Maringá':'PR','Náutico':'PE','Operário-PR':'PR','Remo':'PA','Santa Cruz':'PE','São Bernardo':'SP','Sport':'PE'};
+const BR_OTHERS={RJ:`Volta Redonda|voltaco
+Madureira
+Bangu
+Nova Iguaçu|nova iguacu
+Portuguesa-RJ|portuguesa rj|portuguesa carioca
+Boavista-RJ|boavista rj|boavista saquarema
+Sampaio Corrêa-RJ|sampaio correa rj|sampaio rj
+Maricá|marica
+Macaé|macae
+Audax Rio|audax rj
+Americano|americano rj
+Friburguense`,SP:`Ponte Preta|ponte
+Guarani|bugre
+Portuguesa|lusa|portuguesa sp
+Ituano
+Água Santa|agua santa
+Velo Clube|velo
+Noroeste
+Capivariano
+Primavera|primavera sp
+XV de Piracicaba|xv piracicaba
+São Bento|sao bento
+Santo André|santo andre
+Oeste
+Juventus-SP|juventus sp|juventus da mooca
+Monte Azul
+Red Bull Bragantino B`,MG:`América-MG|america mg|america mineiro|coelho
+Tombense
+URT
+Pouso Alegre
+Uberlândia|uberlandia
+Democrata-GV|democrata gv|democrata
+Betim
+Caldense
+Ipatinga
+Itabirito
+Athletic-MG`,RS:`Caxias
+Ypiranga|ypiranga rs
+São José-RS|sao jose rs|zequinha
+Brasil de Pelotas|brasil pelotas|xavante
+Novo Hamburgo
+Avenida
+Guarany de Bagé|guarany bage
+São Luiz|sao luiz
+Monsoon
+Pelotas`,PR:`Londrina
+Cascavel|fc cascavel
+Paraná Clube|parana clube|parana
+Azuriz
+Cianorte
+Andraus
+Rio Branco-PR|rio branco pr
+Operário Ferroviário B`,PE:`Retrô|retro
+Central|central pe
+Maguary
+Afogados
+Decisão|decisao
+Petrolina
+Salgueiro`,BA:`Juazeirense
+Jacuipense
+Atlético de Alagoinhas|atletico alagoinhas
+Barcelona de Ilhéus|barcelona ilheus
+Bahia de Feira|bahia feira
+Jequié|jequie
+Porto-BA|porto ba
+Itabuna`,CE:`Ferroviário|ferroviario
+Floresta
+Iguatu
+Maracanã|maracana ce
+Caucaia
+Horizonte
+Atlético Cearense|atletico cearense`,GO:`Aparecidense
+Anápolis|anapolis
+CRAC
+Goiânia|goiania
+Inhumas
+Goiatuba
+Jataiense`,SC:`Avaí|avai
+Figueirense|figueira
+Brusque
+Joinville|jec
+Barra|barra sc
+Marcílio Dias|marcilio dias
+Concórdia|concordia
+Hercílio Luz|hercilio luz`,PA:`Paysandu|papao
+Tuna Luso|tuna
+Águia de Marabá|aguia maraba
+Castanhal
+Bragantino-PA|bragantino pa
+Cametá|cameta`,AL:`CSA
+ASA
+CSE
+Murici`,MT:`Mixto
+União Rondonópolis|uniao rondonopolis
+Luverdense
+Primavera-MT`,PB:`Botafogo-PB|botafogo pb|belo
+Treze
+Campinense
+Sousa`,RN:`ABC
+América-RN|america rn
+Potiguar`,MA:`Sampaio Corrêa|sampaio correa|sampaio
+Moto Club
+Maranhão|maranhao`,PI:`River-PI|river pi
+Fluminense-PI|fluminense pi
+Altos`,AM:`Amazonas|amazonas fc
+Manaus
+Nacional-AM|nacional am`,SE:`Confiança|confianca
+Sergipe
+Itabaiana`,ES:`Rio Branco-ES|rio branco es
+Vitória-ES|vitoria es
+Rio Branco VN`,DF:`Gama
+Brasiliense
+Capital|capital df
+Ceilândia|ceilandia`,MS:`Operário-MS|operario ms
+Costa Rica-MS|costa rica ms`,TO:`Tocantinópolis|tocantinopolis
+Araguaína|araguaina`,AC:`Rio Branco-AC|rio branco ac
+Humaitá|humaita`,RO:`Porto Velho
+Guaporé|guapore`,RR:`São Raimundo-RR|sao raimundo rr`,AP:`Trem|trem ap`};
+/* clubes sul-americanos de fora do Brasil (para Libertadores e Sul-Americana), por país */
+const SA_OTHERS={AR:`Aldosivi
+Estudiantes de Río Cuarto|estudiantes rio cuarto
+San Martín de San Juan|san martin san juan
+Colón|colon
+San Martín de Tucumán|san martin tucuman`,UY:`Peñarol|penarol|manya
+Nacional|nacional uruguai|nacional montevideo|nacional uru|bolso
+Defensor Sporting|defensor
+Liverpool-URU|liverpool uruguai|liverpool montevideo
+Danubio
+Montevideo Wanderers|wanderers
+Cerro Largo
+Boston River
+Racing-URU|racing montevideo`,CL:`Colo-Colo|colo colo
+Universidad de Chile|u de chile|la u
+Universidad Católica|universidad catolica|catolica chile|u catolica
+Cobresal
+Palestino
+Huachipato
+Everton-CHI|everton vina|everton chile
+Audax Italiano
+Coquimbo Unido|coquimbo
+O'Higgins|ohiggins`,CO:`Atlético Nacional|atletico nacional|nacional medellin|verdolaga
+Millonarios
+América de Cali|america cali
+Junior Barranquilla|junior
+Independiente Medellín|independiente medellin|dim
+Deportivo Cali
+Independiente Santa Fe|santa fe
+Once Caldas
+Deportes Tolima|tolima
+Atlético Bucaramanga|bucaramanga`,PY:`Olimpia
+Cerro Porteño|cerro porteno|cerro
+Libertad
+Guaraní-PAR|guarani paraguai|guarani py
+Nacional-PAR|nacional paraguai|nacional asuncion|nacional py|nacional
+Sportivo Luqueño|luqueno
+2 de Mayo|dos de mayo
+Sportivo Trinidense|trinidense
+Sportivo Ameliano|ameliano
+Tacuary`,EC:`LDU Quito|ldu|liga de quito|liga quito
+Barcelona SC|barcelona sc|barcelona guayaquil|barcelona de guayaquil|barcelona equador
+Emelec
+Independiente del Valle|independiente del valle|idv|del valle
+Aucas
+Universidad Católica-EC|catolica equador
+Orense
+Deportivo Cuenca|cuenca`,PE:`Universitario|universitario de deportes|la u peru
+Alianza Lima|alianza
+Sporting Cristal|cristal
+Cienciano
+Melgar|fbc melgar
+Cusco FC|cusco
+Alianza Atlético|alianza atletico
+ADT|adt tarma`,BO:`Bolívar|bolivar
+The Strongest|strongest
+Always Ready
+Jorge Wilstermann|wilstermann
+Blooming
+San Antonio Bulo Bulo|bulo bulo
+Nacional Potosí|nacional potosi
+Oriente Petrolero`,VE:`Carabobo
+Caracas FC|caracas
+Deportivo Táchira|deportivo tachira|tachira
+Universidad Central|universidad central venezuela|ucv
+Academia Puerto Cabello|puerto cabello
+Estudiantes de Mérida|estudiantes merida
+Monagas
+Portuguesa-VEN|portuguesa venezuela
+Deportivo La Guaira|la guaira`};
+const SA_COUNTRY={'Brasileirão - Série A':'BR','Brasileirão - Série B':'BR','Campeonato Argentino':'AR'};
+/* Libertadores e Sul-Americana 2027 (os brasileiros já definidos; dos outros países, os já conhecidos) */
+const LIB27=new Set(['Flamengo','Palmeiras','Cruzeiro','Fluminense','Bahia','Athletico-PR','Santos','Grêmio','Belgrano','River Plate','Boca Juniors','Carabobo']);
+const SUL27=new Set(['São Paulo','Bragantino','Vasco','Corinthians','Coritiba','Atlético-MG','Academia Puerto Cabello','Portuguesa-VEN','Universidad Central','Estudiantes de Mérida']);
 const STOPW=new Set(['fc','cf','ac','sc','afc','cd','ud','rc','rcd','ssc','ss','us','sv','fk','club','clube','de','da','do','the','calcio','cp','ec','se','cr','sl','sad','1']);
 const tkey=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/ø/g,'o').replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(w=>w&&!STOPW.has(w)).join(' ');
 /* índice: chave do apelido -> {nome, campeonatos} (o mesmo time pode estar num nacional e numa copa europeia) */
@@ -273,21 +498,32 @@ const TEAM_IX=(()=>{const byName=new Map(),ix=new Map();
     /* nas copas europeias o nome pode ser o mesmo de um time já cadastrado num campeonato nacional */
     const k0=tkey(parts[0]);let t=[...byName.values()].find(x=>x.keys.has(k0));
     if(!t){t={name:parts[0],leagues:new Set(),keys:new Set()};byName.set(parts[0],t)}
-    t.leagues.add(lg);for(const p of parts){const k=tkey(p);if(!k)continue;t.keys.add(k)}}
+    t.leagues.add(lg);if(SA_COUNTRY[lg])t.country=SA_COUNTRY[lg];for(const p of parts){const k=tkey(p);if(!k)continue;t.keys.add(k)}}
+  const addPlain=(txt,country,uf)=>{for(const line of txt.split('\n')){const parts=line.split('|').map(x=>x.trim()).filter(Boolean);if(!parts.length)continue;
+    const t={name:parts[0],leagues:new Set(),keys:new Set(),country,uf};byName.set(parts[0]+'#'+country+(uf||''),t);for(const p of parts){const k=tkey(p);if(k)t.keys.add(k)}}};
+  for(const [uf,txt] of Object.entries(BR_OTHERS))addPlain(txt,'BR',uf);
+  for(const [c,txt] of Object.entries(SA_OTHERS))addPlain(txt,c,'');
+  for(const t of byName.values())if(t.country==='BR'&&!t.uf)t.uf=BR_UF[t.name]||'';
   for(const t of byName.values())for(const k of t.keys){if(!ix.has(k))ix.set(k,new Set());ix.get(k).add(t)}
   return ix})();
 function editDist(a,b){if(Math.abs(a.length-b.length)>2)return 9;const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1),i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]?d[i-2][j-2]+1:9):j}return d[a.length][b.length]}
-/* acha o time digitado: igual a um apelido; senão o começo do nome; senão com até 1–2 letras erradas. Empate entre times diferentes = não sabe */
-function findTeam(txt){const k=tkey(txt);if(k.length<2)return null;
-  const one=set=>set&&set.size===1?[...set][0]:null;
-  if(TEAM_IX.has(k))return one(TEAM_IX.get(k));
-  if(k.length>=4){const c=new Set();for(const [ak,ts] of TEAM_IX)if(ak.startsWith(k)||(ak.length>=5&&k.startsWith(ak+' ')))ts.forEach(t=>c.add(t));if(c.size)return one(c)}
+/* acha o(s) time(s) digitado(s): igual a um apelido; senão o começo do nome; senão com até 1–2 letras erradas. Pode voltar mais de um (o jogo decide) */
+function findTeams(txt){const k=tkey(txt);if(k.length<2)return[];
+  if(TEAM_IX.has(k))return[...TEAM_IX.get(k)];
+  if(k.length>=4){const c=new Set();for(const [ak,ts] of TEAM_IX)if(ak.startsWith(k)||(ak.length>=5&&k.startsWith(ak+' ')))ts.forEach(t=>c.add(t));if(c.size)return[...c]}
   if(k.length>=4){let best=9;const c=new Set();const lim=k.length>=7?2:1;
     for(const [ak,ts] of TEAM_IX){if(ak.length<4)continue;const d=editDist(k,ak);if(d>lim)continue;if(d<best){best=d;c.clear()}if(d===best)ts.forEach(t=>c.add(t))}
-    return one(c)}
-  return null}
-/* campeonato provável de um jogo: mesmo campeonato nacional; senão a mesma copa europeia */
-function guessLeague(ta,tb){const a=findTeam(ta),b=findTeam(tb);if(!a||!b||a===b)return'';
+    return[...c]}
+  return[]}
+const findTeam=txt=>{const c=findTeams(txt);return c.length===1?c[0]:null};
+const SA=new Set(['BR','AR','UY','CL','CO','PY','EC','PE','BO','VE']);
+function leagueOfPair(a,b){if(a===b)return'';
   for(const lg of DOMESTIC)if(a.leagues.has(lg)&&b.leagues.has(lg))return lg;
   for(const lg of UEFA_COMPS)if(a.leagues.has(lg)&&b.leagues.has(lg))return lg;
+  if(a.country==='BR'&&b.country==='BR')return a.uf&&a.uf===b.uf?'Estaduais':'Copas Nacionais';
+  if(SA.has(a.country)&&SA.has(b.country)&&a.country!==b.country){if(LIB27.has(a.name)||LIB27.has(b.name))return'Libertadores';if(SUL27.has(a.name)||SUL27.has(b.name))return'Sulamericana';return''}
   return''}
+/* campeonato provável de um jogo; se um nome servir para mais de um time, fica o que fizer sentido com o adversário */
+function guessLeague(ta,tb){const A=findTeams(ta),B=findTeams(tb);if(!A.length||!B.length)return'';
+  const r=new Set();for(const a of A)for(const b of B){const g=leagueOfPair(a,b);if(g)r.add(g)}
+  return r.size===1?[...r][0]:''}
