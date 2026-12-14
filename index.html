@@ -968,7 +968,7 @@ const QS=new URLSearchParams(location.search);
 const DEMO=QS.has('demo');
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 /* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
-const BUILD='1797260993';
+const BUILD='1797261084';
 async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
   if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!F&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
 if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
@@ -1163,7 +1163,7 @@ const mc=(v,cur)=>(SYM[cur]||'R$')+' '+Math.abs(num(v)).toLocaleString('pt-BR',{
 const mcs=(v,cur)=>sg(v)+mc(v,cur);
 const sameHouse=(a,h)=>String(a||'').trim().toLowerCase()===String(h||'').trim().toLowerCase();
 const accCur=a=>a?.cur||curOf(a?.house);
-const accName=a=>a?(a.house+(a.nick?' · '+a.nick:'')):'—';
+const accName=a=>a?(a.house+(a.nick&&!isC()?' · '+a.nick:'')):'—';
 const accWho=a=>accClients(a).map(uname).join(', ');
 /* aposta antiga (sem seleções) vira uma aposta simples de 1 seleção */
 function legsOf(b){if(b.legs&&b.legs.length)return b.legs;const t=(b.event||'').split(/\s+x\s+/i);

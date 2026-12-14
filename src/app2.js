@@ -8,7 +8,7 @@ const mc=(v,cur)=>(SYM[cur]||'R$')+' '+Math.abs(num(v)).toLocaleString('pt-BR',{
 const mcs=(v,cur)=>sg(v)+mc(v,cur);
 const sameHouse=(a,h)=>String(a||'').trim().toLowerCase()===String(h||'').trim().toLowerCase();
 const accCur=a=>a?.cur||curOf(a?.house);
-const accName=a=>a?(a.house+(a.nick?' · '+a.nick:'')):'—';
+const accName=a=>a?(a.house+(a.nick&&!isC()?' · '+a.nick:'')):'—';
 const accWho=a=>accClients(a).map(uname).join(', ');
 /* aposta antiga (sem seleções) vira uma aposta simples de 1 seleção */
 function legsOf(b){if(b.legs&&b.legs.length)return b.legs;const t=(b.event||'').split(/\s+x\s+/i);
