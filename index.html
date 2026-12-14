@@ -263,6 +263,7 @@ html[data-theme="dark"] .toast{background:#EEF2F7;color:#0E1B2C}
 html[data-theme="dark"] .rf.big{color:#EEF2F7;border-bottom-color:var(--mint)}html[data-theme="dark"] .rf.big em{color:var(--mint)}
 .rf.sm{font-size:22px;color:var(--navy);border-bottom-color:#16805A}.rf.sm em{color:#16805A}
 .loginmark{text-align:center;margin:2vh 0 18px}
+body.saving .btn.pri,body.saving button[type=submit]{opacity:.6;cursor:progress}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('table.rows td:not([data-l]),table.alloc td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr')?.cells[i];c.dataset.l=h?.textContent||'';const r=h?.dataset.r;if(r)c.classList.add(...r.split(' '))}}).observe(document,{childList:true,subtree:true})</script>
 <script>try{if(localStorage.getItem('mesa-tema')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
@@ -437,7 +438,7 @@ const QS=new URLSearchParams(location.search);
 const DEMO=QS.has('demo');
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 /* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
-const BUILD='1797207906';
+const BUILD='1797255643';
 async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
   if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!F&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
 if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
@@ -504,12 +505,18 @@ const PRIV=id=>D.accpriv.find(a=>a.id===id)||{};
 let AF={};
 function recompute(){bets=D.bets;for(const a of D.accounts){if(!a.cur)a.cur=curOf(a.house);if(!a.clientIds)a.clientIds=accClients(a)}const r=computeAll(D,S,admins());AF=r.AF;FIN=r.FIN}
 
+/* trava contra clique duplo: enquanto um salvamento está em andamento, nenhum botão de salvar responde */
+let INFLIGHT=0,lastBtn=null,lastTxt='',lastAt=0;
+document.addEventListener('click',e=>{const t=e.target.closest('button,.btn');if(!t)return;if(INFLIGHT&&(t.type==='submit'||t.classList.contains('pri'))){e.preventDefault();e.stopImmediatePropagation();return}if(t.type==='submit'||t.classList.contains('pri')){lastBtn=t;lastAt=Date.now()}},true);
+document.addEventListener('submit',e=>{if(INFLIGHT){e.preventDefault();e.stopImmediatePropagation()}},true);
+function busyOn(){if(!INFLIGHT++){document.body.classList.add('saving');if(lastBtn&&lastBtn.isConnected&&lastBtn.tagName==='BUTTON'&&Date.now()-lastAt<3000){lastTxt=lastBtn.textContent;lastBtn.textContent='Salvando…'}else lastBtn=null}}
+function busyOff(){if(!--INFLIGHT){document.body.classList.remove('saving');if(lastBtn&&lastBtn.isConnected)lastBtn.textContent=lastTxt;lastBtn=null}}
 /* ================= BANCO (Firebase ou demonstração) ================= */
 let FS=null,AU=null,fb={},secAuth=null;
 const db={
-  async batch(ops){if(DEMO){for(const o of ops)demoApply(o);afterData();return}
+  async batch(ops){busyOn();try{if(DEMO){for(const o of ops)demoApply(o);afterData();return}
     const b=fb.writeBatch(FS);for(const o of ops){const r=fb.doc(FS,o.c,o.id);if(o.op==='del')b.delete(r);else if(o.op==='update')b.update(r,o.v);else b.set(r,o.v,o.merge?{merge:true}:undefined)}
-    await b.commit()},
+    await b.commit()}finally{busyOff()}},
   set(c,id,v,merge){return this.batch([{op:'set',c,id,v,merge}])},
   update(c,id,v){return this.batch([{op:'update',c,id,v}])},
   del(c,id){return this.batch([{op:'del',c,id}])}};

@@ -71,12 +71,18 @@ const PRIV=id=>D.accpriv.find(a=>a.id===id)||{};
 let AF={};
 function recompute(){bets=D.bets;for(const a of D.accounts){if(!a.cur)a.cur=curOf(a.house);if(!a.clientIds)a.clientIds=accClients(a)}const r=computeAll(D,S,admins());AF=r.AF;FIN=r.FIN}
 
+/* trava contra clique duplo: enquanto um salvamento está em andamento, nenhum botão de salvar responde */
+let INFLIGHT=0,lastBtn=null,lastTxt='',lastAt=0;
+document.addEventListener('click',e=>{const t=e.target.closest('button,.btn');if(!t)return;if(INFLIGHT&&(t.type==='submit'||t.classList.contains('pri'))){e.preventDefault();e.stopImmediatePropagation();return}if(t.type==='submit'||t.classList.contains('pri')){lastBtn=t;lastAt=Date.now()}},true);
+document.addEventListener('submit',e=>{if(INFLIGHT){e.preventDefault();e.stopImmediatePropagation()}},true);
+function busyOn(){if(!INFLIGHT++){document.body.classList.add('saving');if(lastBtn&&lastBtn.isConnected&&lastBtn.tagName==='BUTTON'&&Date.now()-lastAt<3000){lastTxt=lastBtn.textContent;lastBtn.textContent='Salvando…'}else lastBtn=null}}
+function busyOff(){if(!--INFLIGHT){document.body.classList.remove('saving');if(lastBtn&&lastBtn.isConnected)lastBtn.textContent=lastTxt;lastBtn=null}}
 /* ================= BANCO (Firebase ou demonstração) ================= */
 let FS=null,AU=null,fb={},secAuth=null;
 const db={
-  async batch(ops){if(DEMO){for(const o of ops)demoApply(o);afterData();return}
+  async batch(ops){busyOn();try{if(DEMO){for(const o of ops)demoApply(o);afterData();return}
     const b=fb.writeBatch(FS);for(const o of ops){const r=fb.doc(FS,o.c,o.id);if(o.op==='del')b.delete(r);else if(o.op==='update')b.update(r,o.v);else b.set(r,o.v,o.merge?{merge:true}:undefined)}
-    await b.commit()},
+    await b.commit()}finally{busyOff()}},
   set(c,id,v,merge){return this.batch([{op:'set',c,id,v,merge}])},
   update(c,id,v){return this.batch([{op:'update',c,id,v}])},
   del(c,id){return this.batch([{op:'del',c,id}])}};
