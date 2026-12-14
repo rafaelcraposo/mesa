@@ -61,7 +61,7 @@ function gamesOn(date){const m=new Map();const src=[...D.bets.filter(b=>b.status
 const LEAGUES=[['Premier League','🏴󠁧󠁢󠁥󠁮󠁧󠁿'],['La Liga','🇪🇸'],['Calcio','🇮🇹'],['Bundesliga','🇩🇪'],['Ligue 1','🇫🇷'],['Champions League','🇪🇺'],['Europa League','🇪🇺'],['Conference League','🇪🇺'],['Copas Nacionais','🏆'],['Brasileirão - Série A','🇧🇷'],['Brasileirão - Série B','🇧🇷'],['Libertadores','🌎'],['Sulamericana','🌎'],['Estaduais','🇧🇷'],['Primeira Liga','🇵🇹']];
 const lgLabel=n=>n;
 const leaguesList=()=>[...LEAGUES.map(x=>x[0]),...((CU().leagues)||[]).filter(n=>!LEAGUES.some(x=>x[0]===n))];
-function lgField(l,i){return`<label class="f" data-lgw="${i}">Campeonato${l.leagueAuto?' <span class="hint" style="font-weight:400">· sugerido</span>':''}<select data-l="${i}" data-k="league">${opt([['','—'],...leaguesList().map(n=>[n,n]),...(l.league&&l.league!=='__x'&&!leaguesList().includes(l.league)?[[l.league,l.league]]:[]),['__x','Outros (digitar)']],l.league||'')}</select></label>`}
+function lgField(l,i){return`<label class="f" data-lgw="${i}">Campeonato<select data-l="${i}" data-k="league">${opt([['','—'],...leaguesList().map(n=>[n,n]),...(l.league&&l.league!=='__x'&&!leaguesList().includes(l.league)?[[l.league,l.league]]:[]),['__x','Outros (digitar)']],l.league||'')}</select></label>`}
 /* sugere o campeonato pelos dois times (só preenche se estiver vazio ou se a sugestão anterior foi automática) */
 function autoLeague(i){const l=F&&F.legs[i];if(!l||legSport(l)!=='Futebol')return;if(l.league&&!l.leagueAuto)return;
   const g=guessLeague(l.ta,l.tb);if(!g&&!l.leagueAuto)return;if(g===l.league)return;l.league=g;l.leagueAuto=!!g;
