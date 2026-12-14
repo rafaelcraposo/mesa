@@ -106,7 +106,7 @@ function rForm(){const el=$('#form');if(!el)return;if(!F){el.innerHTML='';return
   el.innerHTML=`<section class="card"><div class="row" style="justify-content:space-between"><h2>Registrar aposta</h2><button class="btn ghost sm" id="fcancel">Fechar</button></div>
    <div class="row" style="margin:12px 0" role="radiogroup" aria-label="Tipo">${[['simple','Simples'],['multiple','Múltipla'],['system','Sistema']].map(([k,t])=>`<button type="button" class="btn ${F.kind===k?'pri':''}" data-kind="${k}" aria-pressed="${F.kind===k}">${t}</button>`).join('')}</div>
    <div class="grid">${fld('Casa',`<select id="fbook">${opt(houses().map(h=>[h.name,h.name+' ('+SYM[h.cur]+')']),F.book)}</select>`)}
-    ${F.kind==='system'?fld('Tipo do sistema',`<select id="fsk">${opt([['2','Duplas'],['3','Triplas'],['4','Quádruplas']].filter(([k])=>+k<Math.max(n,3)),String(F.sysK||'2'))}</select>`):''}
+    ${F.kind==='system'?fld('Tipo do sistema',`<select id="fsk">${opt([['2','Duplas'],['3','Triplas'],['4','Quádruplas']].filter(([k])=>+k<Math.max(n,3)),String(F.sysK||'3'))}</select>`):''}
     ${F.kind==='multiple'&&n>1?`<div class="f" style="justify-content:end"><span class="hint">Odd total</span><b style="font-size:20px">${mo.toFixed(2).replace('.',',')}</b></div>`:''}</div>
    <div id="legs">${F.legs.map(legHTML).join('')}</div>
    ${F.kind!=='simple'?'<button type="button" class="btn" id="addleg" style="margin-top:10px">+ Adicionar seleção</button>':''}
