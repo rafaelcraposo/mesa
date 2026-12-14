@@ -9,7 +9,7 @@
    free   = texto livre (submercado criado na hora)                                                                */
 const ESP=['CS2','Dota 2','LoL','Valorant'];
 const SPORTS_BASE=['Futebol','CS2','Dota 2','LoL','Valorant'];
-const futStat=(m,w)=>({m,w,subs:[['Handicap '+w,'pick'],['Over '+w,'game'],['Under '+w,'game'],['Over '+w+' time','team'],['Under '+w+' time','team'],['ML '+w,'pick']]});
+const futStat=(m,w)=>({m,w,subs:[['Handicap '+w,'pick'],['Over '+w,'game'],['Under '+w,'game'],['Over '+w+' time','team'],['Under '+w+' time','team']]});
 const espPlayer=(m,w)=>({m,w,subs:[['Over '+w,'player'],['Under '+w,'player'],['Duelo de '+w,'duel']]});
 const CAT={
   'Futebol':[futStat('Chutes','chutes'),futStat('Chutes no gol','chutes no gol'),futStat('Faltas','faltas'),futStat('Impedimentos','impedimentos'),futStat('Escanteios','escanteios'),futStat('Cartões','cartões'),
