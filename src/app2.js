@@ -190,7 +190,8 @@ const rbtns=(id,li)=>RB.map(([r,s,t])=>`<button class="rb ${r}" data-r="${r}" da
 function rPend(){const el=$('#plist');if(!el)return;
   const L=visBets().filter(b=>b.result==='pending'&&b.status!=='canceled').sort(byAsc);
   let tot=0;for(const b of L)tot+=sumAl(liveAllocs(b.id).filter(a=>a.result==='pending')).st;
-  $('#psum').textContent=L.length?`${L.length} em aberto · ${rs(tot)} em jogo${isC()?'':' (em R$)'}`:'';
+  const nk=k=>L.filter(b=>(b.kind||'simple')===k).length,parts=[[nk('simple'),'aposta simples','apostas simples'],[nk('multiple'),'múltipla','múltiplas'],[nk('system'),'sistema','sistemas']].filter(x=>x[0]).map(([n,s1,sn])=>`${n} ${n===1?s1:sn}`);
+  $('#psum').textContent=L.length?`${parts.join(' + ')} em aberto · ${rs(tot)} em jogo${isC()?'':' (em R$)'}`:'';
   if(!L.length){el.innerHTML='<div class="empty">Nenhuma aposta pendente.</div>';return}
   let h='',last='';const late=l=>l.date<today()||(l.date===today()&&l.time&&l.time<nowHM());
   for(const b of L){const d=betKey(b).slice(0,10);if(d!==last){last=d;h+=`<div class="day"><span>${dayLabel(d)}</span></div>`}
