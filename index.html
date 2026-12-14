@@ -424,7 +424,7 @@ function legName(l){if(!l)return'';if(l.name&&l.manualName)return l.name;
   if(t==='player')return`${p} ${dir} ${decBR(l.line)} ${w}`.replace(/\s+/g,' ').trim()+mapTxt(l);
   if(t==='pick'){if(/^ml\b/.test(s))return ESP.includes(l.sport)?`${p} ML x ${o}${mapTxt(l)}`:`${p} ML${w?' '+w:''}`;
     if(/dupla/.test(s))return`${p} ou empate`;
-    return`${p} ${ln?sgnL(l.line)+' ':''}${w?w+' ':''}x ${o}`.replace(/\s+/g,' ').trim()+mapTxt(l)}
+    return`${p} ${ln?sgnL(l.line)+' ':''}${w||''}`.replace(/\s+/g,' ').trim()+mapTxt(l)}
   if(t==='team'){if(/classificar/.test(s))return`${p} classifica`;if(/pênaltis|penaltis/.test(s))return`${p} ganhar nos pênaltis`;
     return`${p} ${dir} ${decBR(l.line)} ${w}`.replace(/\s+/g,' ').trim()+mapTxt(l)}
   if(t==='game'){if(/ambas/.test(s))return'Ambas marcam';const d=dir?dir[0].toUpperCase()+dir.slice(1):'';return`${d} ${decBR(l.line)} ${w}`.replace(/\s+/g,' ').trim()+mapTxt(l)}
@@ -968,7 +968,7 @@ const QS=new URLSearchParams(location.search);
 const DEMO=QS.has('demo');
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 /* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
-const BUILD='1797260798';
+const BUILD='1797260886';
 async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
   if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!F&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
 if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
@@ -1170,7 +1170,7 @@ function legsOf(b){if(b.legs&&b.legs.length)return b.legs;const t=(b.event||'').
   return[{date:b.date,time:b.time,sport:b.sport,ta:t[0]||'',tb:t[1]||'',market:b.market,sub:b.sub,player:b.player,opp:b.opp,line:b.line,odds:b.odds,maps:b.maps,result:b.kind==='system'?b.result:b.result,name:b.raw||''}]}
 const legT=l=>(l.date||'')+' '+(l.time||'99:99');
 const legsSorted=b=>[...legsOf(b)].sort((x,y)=>legT(x).localeCompare(legT(y)));
-const legLabel=l=>l.name||legName(l);
+const legLabel=l=>l.manualName||!l.sub?(l.name||legName(l)):(legName(l)||l.name);
 const multiOdd=b=>legsOf(b).reduce((p,l)=>p*(num(l.odds)||1),1);
 const betTitle=b=>b.kind==='system'?`Sistema ${b.sysK||'?'}/${legsOf(b).length}`:b.kind==='multiple'?`Múltipla · ${legsOf(b).length} seleções`:legLabel(legsOf(b)[0]);
 const betEvent=b=>{const l=legsOf(b)[0];return l.ta&&l.tb?l.ta+' x '+l.tb:(b.event||'')};

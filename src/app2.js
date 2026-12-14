@@ -15,7 +15,7 @@ function legsOf(b){if(b.legs&&b.legs.length)return b.legs;const t=(b.event||'').
   return[{date:b.date,time:b.time,sport:b.sport,ta:t[0]||'',tb:t[1]||'',market:b.market,sub:b.sub,player:b.player,opp:b.opp,line:b.line,odds:b.odds,maps:b.maps,result:b.kind==='system'?b.result:b.result,name:b.raw||''}]}
 const legT=l=>(l.date||'')+' '+(l.time||'99:99');
 const legsSorted=b=>[...legsOf(b)].sort((x,y)=>legT(x).localeCompare(legT(y)));
-const legLabel=l=>l.name||legName(l);
+const legLabel=l=>l.manualName||!l.sub?(l.name||legName(l)):(legName(l)||l.name);
 const multiOdd=b=>legsOf(b).reduce((p,l)=>p*(num(l.odds)||1),1);
 const betTitle=b=>b.kind==='system'?`Sistema ${b.sysK||'?'}/${legsOf(b).length}`:b.kind==='multiple'?`Múltipla · ${legsOf(b).length} seleções`:legLabel(legsOf(b)[0]);
 const betEvent=b=>{const l=legsOf(b)[0];return l.ta&&l.tb?l.ta+' x '+l.tb:(b.event||'')};

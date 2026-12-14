@@ -50,7 +50,7 @@ function legName(l){if(!l)return'';if(l.name&&l.manualName)return l.name;
   if(t==='player')return`${p} ${dir} ${decBR(l.line)} ${w}`.replace(/\s+/g,' ').trim()+mapTxt(l);
   if(t==='pick'){if(/^ml\b/.test(s))return ESP.includes(l.sport)?`${p} ML x ${o}${mapTxt(l)}`:`${p} ML${w?' '+w:''}`;
     if(/dupla/.test(s))return`${p} ou empate`;
-    return`${p} ${ln?sgnL(l.line)+' ':''}${w?w+' ':''}x ${o}`.replace(/\s+/g,' ').trim()+mapTxt(l)}
+    return`${p} ${ln?sgnL(l.line)+' ':''}${w||''}`.replace(/\s+/g,' ').trim()+mapTxt(l)}
   if(t==='team'){if(/classificar/.test(s))return`${p} classifica`;if(/pênaltis|penaltis/.test(s))return`${p} ganhar nos pênaltis`;
     return`${p} ${dir} ${decBR(l.line)} ${w}`.replace(/\s+/g,' ').trim()+mapTxt(l)}
   if(t==='game'){if(/ambas/.test(s))return'Ambas marcam';const d=dir?dir[0].toUpperCase()+dir.slice(1):'';return`${d} ${decBR(l.line)} ${w}`.replace(/\s+/g,' ').trim()+mapTxt(l)}
