@@ -16,7 +16,7 @@ function legsOf(b){if(b.legs&&b.legs.length)return b.legs;const t=(b.event||'').
 const legT=l=>(l.date||'')+' '+(l.time||'99:99');
 const legsSorted=b=>[...legsOf(b)].sort((x,y)=>legT(x).localeCompare(legT(y)));
 const cShare=(a,cid)=>{const v=AF[a.accountId]?.share(cid);return v==null||!isFinite(v)?1:v};
-const legLabel=l=>l.manualName||!l.sub?(l.name||legName(l)):(legName(l)||l.name);
+const legLabel=l=>l.bb&&!l.manualName?legName(l):l.manualName||!l.sub?(l.name||legName(l)):(legName(l)||l.name);
 const multiOdd=b=>legsOf(b).reduce((p,l)=>p*(num(l.odds)||1),1);
 const betTitle=b=>b.kind==='system'?`Sistema ${b.sysK||'?'}/${legsOf(b).length}`:b.kind==='multiple'?`Múltipla · ${legsOf(b).length} seleções`:legLabel(legsOf(b)[0]);
 const betEvent=b=>{const l=legsOf(b)[0];return l.ta&&l.tb?l.ta+' x '+l.tb:(b.event||'')};
@@ -51,7 +51,8 @@ const legLeague=l=>legSport(l)!=='Futebol'?'':l.league==='__x'?(l.leagueX||'').t
 const legMarket=l=>l.market==='__x'?l.marketX.trim():l.market;
 const legSub=l=>l.sub==='__x'?l.subX.trim():l.sub;
 const needsLine=s=>!/^ml\b|dupla|classific|pênaltis|penaltis|ambas/i.test(s||'');
-const fullLeg=l=>({date:l.date,time:l.time,sport:legSport(l),ta:l.ta.trim(),tb:l.tb.trim(),market:legMarket(l),sub:legSub(l),player:l.player.trim(),opp:l.opp.trim(),line:l.line.trim()===''?'':num(l.line),odds:num(l.odds),maps:ESP.includes(legSport(l))?l.maps:'',when:l.when==='live'?'live':'pre',league:legLeague(l)});
+const partFull=(l,o)=>({market:legMarket(o),sub:legSub(o),player:o.player.trim(),opp:o.opp.trim(),line:o.line.trim()===''?'':num(o.line),maps:ESP.includes(legSport(l))?o.maps:''});
+const fullLeg=l=>l.bb?({date:l.date,time:l.time,sport:legSport(l),ta:l.ta.trim(),tb:l.tb.trim(),market:'Criar aposta',sub:'',player:'',opp:'',line:'',odds:num(l.odds),maps:'',when:l.when==='live'?'live':'pre',league:legLeague(l),bb:true,parts:l.parts.map(o=>partFull(l,o))}):({date:l.date,time:l.time,sport:legSport(l),ta:l.ta.trim(),tb:l.tb.trim(),market:legMarket(l),sub:legSub(l),player:l.player.trim(),opp:l.opp.trim(),line:l.line.trim()===''?'':num(l.line),odds:num(l.odds),maps:ESP.includes(legSport(l))?l.maps:'',when:l.when==='live'?'live':'pre',league:legLeague(l)});
 function playersKnown(){const s=new Set();for(const b of D.bets)for(const l of legsOf(b))for(const n of[l.player,l.opp])if(n&&n.length>1)s.add(n);return[...s].sort((a,b)=>a.localeCompare(b))}
 function formAccounts(){return D.accounts.filter(a=>a.status!=='encerrada'&&sameHouse(a.house,F.book)).sort((a,b)=>accName(a).localeCompare(accName(b)))}
 function syncAl(){const n=F.legs.length;for(const a of formAccounts()){const x=F.al[a.id]=F.al[a.id]||{on:!a.limited,stake:'',m:false};
@@ -69,26 +70,34 @@ function autoLeague(i){const l=F&&F.legs[i];if(!l||legSport(l)!=='Futebol')retur
   const w=document.querySelector(`[data-lgw="${i}"]`);if(w)w.outerHTML=lgField(l,i)}
 function pgField(l,i){const gs=gamesOn(l.date);return`<label class="f wide" data-pgw="${i}"${gs.length?'':' style="display:none"'}>Jogo já registrado neste dia<select data-pg="${i}"><option value="">— escolher para preencher —</option>${gs.map((g,j)=>`<option value="${j}"${g.ta.toLowerCase()===l.ta.trim().toLowerCase()&&g.tb.toLowerCase()===l.tb.trim().toLowerCase()&&(g.time||'')===(l.time||'')?' selected':''}>${esc((g.time?g.time+' · ':'')+g.ta+' x '+g.tb+(g.sport?' · '+g.sport:''))}</option>`).join('')}</select></label>`}
 function refreshPickers(){if(!F)return;F.legs.forEach((l,i)=>{const w=document.querySelector(`[data-pgw="${i}"]`);if(w)w.outerHTML=pgField(l,i)})}
-function legHTML(l,i){const sp=legSport(l),mk=legMarket(l),sb=legSub(l),t=subType(sp,mk,sb),esp=ESP.includes(sp),teams=[l.ta.trim(),l.tb.trim()].filter(Boolean);
-  const tsel=(k,lab)=>fld(lab,teams.length===2?`<select data-l="${i}" data-k="${k}">${opt([['','—'],...teams.map(x=>[x,x])],l[k])}</select>`:'<input disabled placeholder="preencha a partida">');
-  const ptxt=(k,lab)=>fld(lab,`<input data-l="${i}" data-k="${k}" value="${esc(l[k])}" list="dlpl" autocomplete="off">`);
+const mkPart=()=>({market:'',marketX:'',sub:'',subX:'',player:'',opp:'',line:'',maps:''});
+/* mercado, submercado, quem, linha (e mapa nos esports) de uma seleção ou de um item do "criar aposta" (o: a própria seleção ou o item j) */
+function mkFields(l,o,i,j){const sp=legSport(l),mk=legMarket(o),sb=legSub(o),t=subType(sp,mk,sb),esp=ESP.includes(sp),teams=[l.ta.trim(),l.tb.trim()].filter(Boolean);
+  const A=`data-l="${i}"${j!=null?` data-p="${j}"`:''}`;
+  const tsel=(k,lab)=>fld(lab,teams.length===2?`<select ${A} data-k="${k}">${opt([['','—'],...teams.map(x=>[x,x])],o[k])}</select>`:'<input disabled placeholder="preencha a partida">');
+  const ptxt=(k,lab)=>fld(lab,`<input ${A} data-k="${k}" value="${esc(o[k])}" list="dlpl" autocomplete="off">`);
   let who='';
   if(sb){if(t==='duel')who=ptxt('player','Jogador')+ptxt('opp','Contra');
-    else if(t==='pick')who=tsel('player','Em quem')+fld('Contra',`<input disabled value="${esc(l.opp)}">`);
+    else if(t==='pick')who=tsel('player','Em quem')+fld('Contra',`<input disabled value="${esc(o.opp)}">`);
     else if(t==='team')who=tsel('player','Time');
     else if(t==='player')who=ptxt('player','Jogador');
     else if(t==='sum')who=ptxt('player','Jogador 1')+ptxt('opp','Jogador 2');
     else if(t==='free')who=ptxt('player','Jogador / time (opcional)')}
-  const fl=fullLeg(l),nm=sp&&mk&&sb?legName(fl):'';
+  return`${fld('Mercado',`<select ${A} data-k="market"><option value="">—</option>${selO(marketsOf(sp),o.market,1)}</select>`)}${o.market==='__x'?fld('Novo mercado',`<input ${A} data-k="marketX" value="${esc(o.marketX)}">`):''}
+    ${mk?fld('Submercado',`<select ${A} data-k="sub"><option value="">—</option>${selO(subsOf(sp,mk).map(x=>x[0]),o.sub,1)}</select>`):''}${o.sub==='__x'?fld('Novo submercado',`<input ${A} data-k="subX" value="${esc(o.subX)}">`):''}
+    ${who}${sb&&needsLine(sb)?fld('Linha',`<input ${A} data-k="line" value="${esc(o.line)}" inputmode="text" placeholder="ex.: -1,5">`):''}
+    ${esp?fld('Mapa',`<select ${A} data-k="maps">${opt([['','—'],...[1,2,3,4,5].map(n=>['Mapa '+n,'Mapa '+n])],o.maps)}</select>`):''}`}
+function legHTML(l,i){const sp=legSport(l),esp=ESP.includes(sp);
+  const fl=fullLeg(l),nm=l.bb?(l.parts.every(o=>legMarket(o)&&legSub(o))?legName(fl):''):(sp&&legMarket(l)&&legSub(l)?legName(fl):'');
+  const body=l.bb?`<div class="wide" style="display:flex;flex-direction:column;gap:10px">${l.parts.map((o,j)=>`<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px"><div class="row" style="justify-content:space-between"><span class="hint"><b style="color:var(--ink)">Item ${j+1}</b></span>${l.parts.length>2?`<button type="button" class="btn ghost sm" data-rmpart="${i}:${j}">Remover</button>`:''}</div><div class="grid">${mkFields(l,o,i,j)}</div></div>`).join('')}
+     <div><button type="button" class="btn sm" data-addpart="${i}">+ Adicionar item</button></div></div>`:mkFields(l,l,i,null);
   return`<div class="draft" data-leg="${i}"><div class="row" style="justify-content:space-between"><div class="sel">${F.kind==='simple'?'Aposta':'Seleção '+(i+1)}</div>${F.legs.length>1?`<button type="button" class="btn ghost sm" data-rmleg="${i}">Remover</button>`:''}</div>
    <div class="grid">${pgField(l,i)}${fld('Data',`<input type="date" data-l="${i}" data-k="date" value="${esc(l.date)}">`)}${fld('Horário',`<input type="time" data-l="${i}" data-k="time" value="${esc(l.time)}">`)}${fld('Momento',`<select data-l="${i}" data-k="when">${opt([['pre','Pré-jogo'],['live','Ao vivo']],l.when||'pre')}</select>`)}
     ${fld('Esporte',`<select data-l="${i}" data-k="sport">${selO(sportsList(),l.sport,1)}</select>`)}${l.sport==='__x'?fld('Novo esporte',`<input data-l="${i}" data-k="sportX" value="${esc(l.sportX)}">`):''}
     <label class="f wide">Partida<span class="row" style="flex-wrap:nowrap"><input data-l="${i}" data-k="ta" value="${esc(l.ta)}" placeholder="${esp?'Time A':'Mandante'}" list="dlpl" autocomplete="off"><b style="color:var(--mut)">x</b><input data-l="${i}" data-k="tb" value="${esc(l.tb)}" placeholder="${esp?'Time B':'Visitante'}" list="dlpl" autocomplete="off"></span></label>${sp==='Futebol'?lgField(l,i)+(l.league==='__x'?fld('Nome do campeonato',`<input data-l="${i}" data-k="leagueX" value="${esc(l.leagueX||'')}">`):''):''}
-    ${fld('Mercado',`<select data-l="${i}" data-k="market"><option value="">—</option>${selO(marketsOf(sp),l.market,1)}</select>`)}${l.market==='__x'?fld('Novo mercado',`<input data-l="${i}" data-k="marketX" value="${esc(l.marketX)}">`):''}
-    ${mk?fld('Submercado',`<select data-l="${i}" data-k="sub"><option value="">—</option>${selO(subsOf(sp,mk).map(x=>x[0]),l.sub,1)}</select>`):''}${l.sub==='__x'?fld('Novo submercado',`<input data-l="${i}" data-k="subX" value="${esc(l.subX)}">`):''}
-    ${who}${sb&&needsLine(sb)?fld('Linha',`<input data-l="${i}" data-k="line" value="${esc(l.line)}" inputmode="text" placeholder="ex.: -1,5">`):''}
-    ${fld('Odd',`<input data-l="${i}" data-k="odds" value="${esc(l.odds)}" inputmode="decimal" placeholder="ex.: 1,85">`)}
-    ${esp?fld('Mapa',`<select data-l="${i}" data-k="maps">${opt([['','—'],...[1,2,3,4,5].map(n=>['Mapa '+n,'Mapa '+n])],l.maps)}</select>`):''}</div>
+    ${fld('Tipo de seleção',`<select data-l="${i}" data-k="bb">${opt([['','Normal'],['1','Criar aposta']],l.bb?'1':'')}</select>`)}
+    ${body}
+    ${fld(l.bb?'Odd do criar aposta':'Odd',`<input data-l="${i}" data-k="odds" value="${esc(l.odds)}" inputmode="decimal" placeholder="ex.: 1,85">`)}</div>
    ${nm?`<p class="hint" style="margin:8px 0 0">Nome: <b style="color:var(--ink)">${esc(nm)}</b></p>`:''}</div>`}
 function alHTML(){syncAl();const accs=formAccounts(),n=F.legs.length;
   if(!accs.length)return`<div class="alert">Nenhuma conta aberta na ${esc(F.book)}. Os agentes cadastram as contas em "Contas".</div>`;
@@ -118,24 +127,28 @@ function rForm(){const el=$('#form');if(!el)return;if(!F){el.innerHTML='';return
   $$('[data-kind]').forEach(b=>b.onclick=()=>{F.kind=b.dataset.kind;if(F.kind==='system'){const h=houses().find(h=>sameHouse(h.name,'Betgreen'));if(h)F.book=h.name}if(F.kind==='simple')F.legs=F.legs.slice(0,1);else if(F.kind==='system')while(F.legs.length<6)F.legs.push(newLeg());else if(F.legs.length<2)F.legs.push(newLeg());for(const k in F.al)F.al[k].m=false;rForm()});
   $('#fbook')?.addEventListener('change',e=>{F.book=e.target.value;rForm()});$('#fsk')?.addEventListener('change',e=>F.sysK=e.target.value);if($('#fsk'))F.sysK=$('#fsk').value;
   $('#addleg')?.addEventListener('click',()=>{F.legs.push(newLeg());for(const k in F.al)if(F.kind==='system')F.al[k].m=F.al[k].m;rForm();$$('#legs .draft').pop()?.scrollIntoView({behavior:'smooth',block:'start'})});
-  $$('[data-rmleg]').forEach(b=>b.onclick=()=>{F.legs.splice(+b.dataset.rmleg,1);rForm()});
+
   $('#fsave').onclick=saveForm}
 /* edição dos campos: atualiza o estado e redesenha só o que depende do campo */
 let fBusy=false;
 function onFormInput(e){const t=e.target;if(!F||!t.isConnected||fBusy)return;if(t.tagName==='SELECT'&&e.type==='input')return;
-  if(t.dataset.l!=null){const l=F.legs[+t.dataset.l],k=t.dataset.k;l[k]=t.value;if(k==='league')l.leagueAuto=false;
-    if(k==='sport'){l.market='';l.sub='';l.player='';l.opp='';l.maps=''}
-    if(k==='market'){l.sub='';l.player='';l.opp=''}
-    if(k==='sub'){l.player='';l.opp=''}
-    const sp=legSport(l),tp=subType(sp,legMarket(l),legSub(l));
-    if(k==='player'&&tp==='pick'){const tm=[l.ta.trim(),l.tb.trim()];l.opp=t.value===tm[0]?tm[1]:t.value===tm[1]?tm[0]:''}
-    if((k==='ta'||k==='tb')&&(tp==='pick'||tp==='team')){l.player='';l.opp=''}
-    const structural=['sport','market','sub','league'].includes(k)||k==='date'&&e.type==='change'||k==='player'&&t.tagName==='SELECT'||(k==='ta'||k==='tb')&&e.type==='change'&&(tp==='pick'||tp==='team')||e.type==='change'&&/X$/.test(k);
-    if(structural){const pos=scrollY;const box=t.closest('.draft');const ae=document.activeElement,fk=ae&&box.contains(ae)&&ae!==t?ae.dataset.k:null,fs=fk&&ae.selectionStart!=null?ae.selectionStart:null;fBusy=true;try{box.outerHTML=legHTML(l,+t.dataset.l)}finally{fBusy=false}scrollTo(0,pos);if(fk){const nf=$(`#legs [data-l="${t.dataset.l}"][data-k="${fk}"]`);if(nf){nf.focus({preventScroll:true});if(fs!=null)try{nf.setSelectionRange(fs,fs)}catch(_){}}}if(F.kind==='system'||F.kind==='multiple')upMulti()}
-    else if(e.type==='change'||k==='odds'||k==='line'){const box=t.closest('.draft'),h=box.querySelector('.hint b'),fl=fullLeg(l),sb=legSub(l);if(h&&sb)h.textContent=legName(fl);if(k==='odds')upMulti()}
+  if(t.dataset.l!=null){const l=F.legs[+t.dataset.l],k=t.dataset.k,o=t.dataset.p!=null?l.parts[+t.dataset.p]:l;
+    if(k==='bb'){const on=t.value==='1';if(on&&!l.bb){l.parts=[{market:l.market,marketX:l.marketX,sub:l.sub,subX:l.subX,player:l.player,opp:l.opp,line:l.line,maps:l.maps},mkPart()];l.bb=true}else if(!on&&l.bb){Object.assign(l,l.parts[0]||{});l.bb=false}}else o[k]=t.value;if(k==='league')l.leagueAuto=false;
+    if(k==='sport'){for(const x of [l,...(l.parts||[])]){x.market='';x.sub='';x.player='';x.opp='';x.maps=''}}
+    if(k==='market'){o.sub='';o.player='';o.opp=''}
+    if(k==='sub'){o.player='';o.opp=''}
+    const sp=legSport(l),tp=subType(sp,legMarket(o),legSub(o));
+    if(k==='player'&&tp==='pick'){const tm=[l.ta.trim(),l.tb.trim()];o.opp=t.value===tm[0]?tm[1]:t.value===tm[1]?tm[0]:''}
+    if(k==='ta'||k==='tb')for(const x of [l,...(l.bb?l.parts:[])]){const tx=subType(sp,legMarket(x),legSub(x));if(tx==='pick'||tx==='team'){x.player='';x.opp=''}}
+    const structural=['sport','market','sub','league','bb'].includes(k)||k==='date'&&e.type==='change'||k==='player'&&t.tagName==='SELECT'||(k==='ta'||k==='tb')&&e.type==='change'&&(tp==='pick'||tp==='team')||e.type==='change'&&/X$/.test(k);
+    if(structural){const pos=scrollY;const box=t.closest('.draft');const ae=document.activeElement,fk=ae&&box.contains(ae)&&ae!==t?ae.dataset.k:null,fs=fk&&ae.selectionStart!=null?ae.selectionStart:null;fBusy=true;try{box.outerHTML=legHTML(l,+t.dataset.l)}finally{fBusy=false}scrollTo(0,pos);if(fk){const nf=$(`#legs [data-l="${t.dataset.l}"][data-k="${fk}"]${ae.dataset.p!=null?`[data-p="${ae.dataset.p}"]`:''}`);if(nf){nf.focus({preventScroll:true});if(fs!=null)try{nf.setSelectionRange(fs,fs)}catch(_){}}}if(F.kind==='system'||F.kind==='multiple')upMulti()}
+    else if(e.type==='change'||k==='odds'||k==='line'){const box=t.closest('.draft'),h=box.querySelector(':scope > .hint b'),fl=fullLeg(l);if(h&&(l.bb||legSub(l)))h.textContent=legName(fl);if(k==='odds')upMulti()}
     return}
   if(t.dataset.a){const x=F.al[t.dataset.a];if(t.dataset.ak==='on')x.on=t.checked;else{x.stake=t.value;x.m=true}
     if(e.type==='change'){const pos=scrollY;fBusy=true;try{$('#fal').innerHTML=alHTML()}finally{fBusy=false}scrollTo(0,pos)}}}
+/* botões dentro das seleções (sobrevivem quando a seleção é redesenhada) */
+document.addEventListener('click',e=>{if(!F)return;const r=e.target.closest('[data-rmleg]'),ap=e.target.closest('[data-addpart]'),rp=e.target.closest('[data-rmpart]');
+  if(r){F.legs.splice(+r.dataset.rmleg,1);rForm()}else if(ap){F.legs[+ap.dataset.addpart].parts.push(mkPart());rForm()}else if(rp){const [i,j]=rp.dataset.rmpart.split(':').map(Number);F.legs[i].parts.splice(j,1);rForm()}});
 function upMulti(){if(F.kind!=='multiple')return;const b=$('#form .f b');if(b)b.textContent=F.legs.reduce((p,l)=>p*(num(l.odds)||1),1).toFixed(2).replace('.',',')}
 document.addEventListener('input',e=>{if(e.target.closest('#form'))onFormInput(e)});
 document.addEventListener('change',e=>{if(e.target.closest('#form')&&!e.target.matches('#fbook,[data-pg]'))onFormInput(e)});
@@ -144,7 +157,9 @@ document.addEventListener('change',e=>{const t=e.target.closest('[data-pg]');if(
   if(t.value===''){const tp=subType(legSport(l),legMarket(l),legSub(l));Object.assign(l,{ta:'',tb:'',time:'',date:defDate(),league:'',leagueX:'',leagueAuto:false});if(tp==='pick'||tp==='team'){l.player='';l.opp=''}rForm();return}
   const g=gamesOn(l.date)[+t.value];if(!g)return;
   const tp=subType(legSport(l),legMarket(l),legSub(l));Object.assign(l,{ta:g.ta,tb:g.tb,date:g.date,time:g.time});if(g.league)l.league=g.league;if(tp==='pick'||tp==='team'){l.player='';l.opp=''}rForm()});
-function legErrors(l,i){const fl=fullLeg(l),t=subType(fl.sport,fl.market,fl.sub),p=F.kind==='simple'?'':`Seleção ${i+1}: `;
+function legErrors(l,i){if(l.bb){const p=F.kind==='simple'?'':`Seleção ${i+1}: `,fl=fullLeg(l);if(!fl.sport)return p+'escolha o esporte';if(!fl.ta||!fl.tb)return p+'preencha a partida (os dois lados)';if(l.parts.length<2)return p+'criar aposta precisa de pelo menos 2 itens';
+    for(const [j,o] of l.parts.entries()){const er=legErrors({...l,...o,bb:false,odds:l.odds},i);if(er)return(p+`item ${j+1}: `)+er.replace(p,'')}if(l.league==='__x'&&!fl.league)return p+'digite o nome do campeonato';if(!(fl.odds>1))return p+'preencha a odd';return''}
+  const fl=fullLeg(l),t=subType(fl.sport,fl.market,fl.sub),p=F.kind==='simple'?'':`Seleção ${i+1}: `;
   if(!fl.sport)return p+'escolha o esporte';if(!fl.ta||!fl.tb)return p+'preencha a partida (os dois lados)';if(!fl.market)return p+'escolha o mercado';if(!fl.sub)return p+'escolha o submercado';
   if(['duel','sum'].includes(t)&&(!fl.player||!fl.opp))return p+'preencha os dois jogadores';if(['pick','team','player'].includes(t)&&!fl.player)return p+'escolha em quem é a aposta';
   if(l.league==='__x'&&!fl.league)return p+'digite o nome do campeonato';if(needsLine(fl.sub)&&fl.line==='')return p+'preencha a linha';if(!(fl.odds>1))return p+'preencha a odd';return''}
@@ -164,7 +179,7 @@ async function saveForm(){if(F.editId)return saveEdit();const n=F.legs.length;
     ops.push({op:'set',c:'allocs',id:id+'_'+a.id,v});al.push(v)}
   /* esporte/mercado/submercado novos entram nas opções */
   const cu=JSON.parse(JSON.stringify(CU()));let ch=false;
-  for(const l of legs){if(!sportsList().includes(l.sport)&&!(cu.sports||[]).includes(l.sport)){(cu.sports=cu.sports||[]).push(l.sport);ch=true}
+  for(const l of legAtoms(legs)){if(!sportsList().includes(l.sport)&&!(cu.sports||[]).includes(l.sport)){(cu.sports=cu.sports||[]).push(l.sport);ch=true}
     cu.markets=cu.markets||{};if(!marketsOf(l.sport).includes(l.market)&&!((cu.markets||{})[l.sport]||[]).includes(l.market)){(cu.markets[l.sport]=cu.markets[l.sport]||[]).push(l.market);ch=true}
     cu.subs=cu.subs||{};const kk=l.sport+'|'+l.market;if(!subsOf(l.sport,l.market).some(x=>x[0]===l.sub)&&!(cu.subs[kk]||[]).some(x=>(Array.isArray(x)?x[0]:x.n)===l.sub)){(cu.subs[kk]=cu.subs[kk]||[]).push({n:l.sub,t:subType(l.sport,l.market,l.sub)});ch=true}}
   for(const l of legs)if(l.league&&!leaguesList().includes(l.league)&&!(cu.leagues||[]).includes(l.league)){(cu.leagues=cu.leagues||[]).push(l.league);ch=true}
@@ -234,8 +249,12 @@ async function setLeg(id,li,r){const b=D.bets.find(x=>x.id===id);if(!b)return;co
   if(await save(ops,msg,undo)&&res.result!=='pending'&&was==='pending'){const nb={...b,legs,result:res.result};notify(msgSettle(nb,liveAllocs(id).map(a=>{const u=ups.find(x=>x.id===a.id);return u?{...a,...u.v}:a})))}}
 
 /* ---- editar uma aposta já registrada: abre o mesmo formulário com as seleções dela ---- */
+/* cada item do criar aposta conta como uma seleção para as opções de mercado */
+const legAtoms=legs=>legs.flatMap(l=>l.bb?(l.parts||[]).map(p=>({...l,...p,bb:false})):[l]);
 const lineTxt=v=>v===''||v==null?'':String(v).replace('.',',');
-function draftFromLeg(l){const sp=l.sport||'',spIn=sportsList().includes(sp),mk=l.market||'',mkIn=spIn&&marketsOf(sp).includes(mk),sb=l.sub||'',sbIn=mkIn&&subsOf(sp,mk).some(x=>x[0]===sb);
+function draftPart(sp,l){const spIn=sportsList().includes(sp),mk=l.market||'',mkIn=spIn&&marketsOf(sp).includes(mk),sb=l.sub||'',sbIn=mkIn&&subsOf(sp,mk).some(x=>x[0]===sb);
+  return{market:mkIn?mk:(mk?'__x':''),marketX:mkIn?'':mk,sub:sbIn?sb:(sb?'__x':''),subX:sbIn?'':sb,player:l.player||'',opp:l.opp||'',line:lineTxt(l.line),maps:l.maps||''}}
+function draftFromLeg(l){if(l.bb){const d=draftFromLeg({...l,bb:false,market:'',sub:''});return{...d,bb:true,parts:(l.parts||[]).map(p=>draftPart(l.sport||'',p))}}const sp=l.sport||'',spIn=sportsList().includes(sp),mk=l.market||'',mkIn=spIn&&marketsOf(sp).includes(mk),sb=l.sub||'',sbIn=mkIn&&subsOf(sp,mk).some(x=>x[0]===sb);
   return{date:l.date||defDate(),time:l.time||'',sport:spIn?sp:'__x',sportX:spIn?'':sp,ta:l.ta||'',tb:l.tb||'',market:mkIn?mk:(mk?'__x':''),marketX:mkIn?'':mk,sub:sbIn?sb:(sb?'__x':''),subX:sbIn?'':sb,
     player:l.player||'',opp:l.opp||'',line:lineTxt(l.line),odds:lineTxt(l.odds),maps:l.maps||'',when:l.when==='live'?'live':'pre',league:l.league||'',leagueAuto:false,
     result:l.result||'pending',name:l.name,manualName:!!l.manualName,orig:l}}
@@ -262,7 +281,7 @@ async function saveEdit(){const b=D.bets.find(x=>x.id===F.editId);if(!b){toast('
     ops.push({op:'update',c:'allocs',id:a.id,v})}
   /* esporte/mercado/submercado/campeonato novos entram nas opções */
   const cu=JSON.parse(JSON.stringify(CU()));let ch=false;
-  for(const l of legs){if(!sportsList().includes(l.sport)&&!(cu.sports||[]).includes(l.sport)){(cu.sports=cu.sports||[]).push(l.sport);ch=true}
+  for(const l of legAtoms(legs)){if(!sportsList().includes(l.sport)&&!(cu.sports||[]).includes(l.sport)){(cu.sports=cu.sports||[]).push(l.sport);ch=true}
     cu.markets=cu.markets||{};if(!marketsOf(l.sport).includes(l.market)&&!((cu.markets||{})[l.sport]||[]).includes(l.market)){(cu.markets[l.sport]=cu.markets[l.sport]||[]).push(l.market);ch=true}
     cu.subs=cu.subs||{};const kk=l.sport+'|'+l.market;if(!subsOf(l.sport,l.market).some(x=>x[0]===l.sub)&&!(cu.subs[kk]||[]).some(x=>(Array.isArray(x)?x[0]:x.n)===l.sub)){(cu.subs[kk]=cu.subs[kk]||[]).push({n:l.sub,t:subType(l.sport,l.market,l.sub)});ch=true}
     if(l.league&&!leaguesList().includes(l.league)&&!(cu.leagues||[]).includes(l.league)){(cu.leagues=cu.leagues||[]).push(l.league);ch=true}}
@@ -272,7 +291,7 @@ async function saveEdit(){const b=D.bets.find(x=>x.id===F.editId);if(!b){toast('
 function betModal(id){const b=D.bets.find(x=>x.id===id);if(!b)return;const al=allocsOf(id),ed=isA(),legs=legsOf(b);
   const head=`<div class="mh"><div><h2>${esc(betTitle(b))}</h2><p class="sub">${tagRes(b.status==='canceled'?'canceled':b.result)} ${esc(b.book)}${b.kind&&b.kind!=='simple'?' · odd total '+odd(b.odds):''}</p>
    <p class="hint">Registrada por ${esc(uname(b.by))} em ${dtBR(b.at||b.createdAt)}${b.at?' (horário do servidor)':''}${b.settledAt?' · encerrada em '+dtBR(b.settledAt):''}${b.cancelWhy?' · cancelada: '+esc(b.cancelWhy):''}</p></div><button class="btn ghost" data-close>Fechar</button></div>`;
-  const legRows=legs.map((l,i)=>`<tr data-li="${i}"><td>${dBR(l.date)} ${esc(l.time)}</td><td>${ed?`<input data-lk="name" value="${esc(legLabel(l))}">`:`<b>${esc(legLabel(l))}</b>`}<div class="hint">${esc(l.sport)} · ${esc(l.ta)} x ${esc(l.tb)} · ${esc(l.sub)}</div></td>
+  const legRows=legs.map((l,i)=>`<tr data-li="${i}"><td>${dBR(l.date)} ${esc(l.time)}</td><td>${ed?`<input data-lk="name" value="${esc(legLabel(l))}">`:`<b>${esc(legLabel(l))}</b>`}<div class="hint">${esc(l.sport)} · ${esc(l.ta)} x ${esc(l.tb)} · ${esc(l.bb?'Criar aposta':l.sub)}</div></td>
     <td class="n">${ed?`<input class="w" data-lk="odds" inputmode="decimal" value="${esc(l.odds)}">`:odd(l.odds)}</td><td>${ed?`<select data-lk="result">${opt(Object.entries(RES).filter(([k])=>!['done','canceled'].includes(k)),l.result||'pending')}</select>`:tagRes(l.result||'pending')}</td></tr>`).join('');
   const multi=b.kind&&b.kind!=='simple';
   const alRows=al.map(a=>{const ac=ACC(a.accountId),cur=a.cur||accCur(ac),w=isC()?cShare(a,ME.id):1;return`<tr data-aid="${a.id}"><td>${ed?`<input type="checkbox" data-k="on" ${allocOn(a)?'checked':''} style="width:20px;min-height:0" aria-label="Valendo">`:''}</td><td><b>${esc(isC()?ac?.house||a.house:accName(ac))}</b>${isC()?'':`<div class="hint">${esc((a.clientIds||[]).map(uname).join(', '))}</div>`}</td>

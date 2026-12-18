@@ -43,6 +43,7 @@ const sgnL=v=>{const n=num(v);return(n>0?'+':'')+decBR(n)};
 const mapTxt=l=>l.maps?' '+l.maps.toLowerCase():'';
 /* nome no padrão do Rafael (sem casa, odd ou unidade) */
 function legName(l){if(!l)return'';if(l.name&&l.manualName)return l.name;
+  if(l.bb&&Array.isArray(l.parts))return l.parts.map(p=>legName({...l,...p,bb:false,parts:null,name:'',manualName:false})).join(' + ');
   const t=subType(l.sport,l.market,l.sub),w=mkWord(l.sport,l.market),s=(l.sub||'').toLowerCase(),ln=l.line!==''&&l.line!=null,dir=/^under/.test(s)?'under':/^over/.test(s)?'over':'';
   const p=l.player||'',o=l.opp||'';
   if(t==='duel'){const wd=/first|awp|hs|assist/.test(w)?' '+w:'';return(!ln||num(l.line)===0?`${p} > ${o}`:`${p} ${sgnL(l.line)} x ${o}`)+wd+mapTxt(l)}
