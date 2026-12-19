@@ -219,7 +219,9 @@ function rPend(){const el=$('#plist');if(!el)return;
   /* em unidades: pela unidade de cada conta (média entre as contas da aposta) */
   const uAvg=(b,f)=>{let t=0,n=0;for(const a of liveAllocs(b.id)){const ac=ACC(a.accountId);if(!ac)continue;const un=accUnit({...ac,cur:accCur(ac)},D);if(!un)continue;const v=f(a);if(v==null)continue;t+=v/un;n++}return n?t/n:0};
   let du=0;for(const b of Ld)du+=unitPL(b);let ou=0;for(const b of Lp)ou+=uAvg(b,a=>a.result==='pending'?num(a.stake):null);
-  const pd=$('#pday');if(pd)pd.innerHTML=`<div class="kp pday" style="margin-bottom:12px">${kpi('Resultado do dia',Ld.length?fu(du):'—',Ld.length?`<b class="${cls(dpl)}" style="font-size:inherit;display:inline">${brl(dpl)}</b>`:'',Ld.length?cls(du):'')}${kpi('Em aberto',Math.abs(ou).toFixed(2).replace('.',',')+'u',rs(tot))}${kpi('Simples hoje',gr(g,r))}${kpi('Seleções dos sistemas',gr(sg,sr))}</div>`;
+  const pd=$('#pday');if(pd)pd.innerHTML=(()=>{const st=(lab,v,sub,c)=>`<div class="dys"><span>${lab}</span><b class="${c||''}">${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
+    return`<div class="card dayc"><div class="dyl">${st('Resultado do dia',Ld.length?fu(du):'—',Ld.length?`<i class="${cls(dpl)}">${brl(dpl)}</i>`:'',Ld.length?cls(du):'')}${st('Simples hoje',gr(g,r))}${st('Seleções dos sistemas',gr(sg,sr))}</div>
+     <div class="dyr">${st('Em aberto',Math.abs(ou).toFixed(2).replace('.',',')+'u',rs(tot))}</div></div>`})();
   const ps=$('#psum');if(ps)ps.textContent=Lp.length?`${parts.join(' + ')} em aberto · ${rs(tot)} em jogo${isC()?'':' (em R$)'}`:'';
   if(!L.length){el.innerHTML='<div class="empty">Nenhuma aposta hoje.</div>';return}
   let h='',last='';const late=l=>l.date<today()||(l.date===today()&&l.time&&l.time<nowHM());
