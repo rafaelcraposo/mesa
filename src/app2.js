@@ -225,7 +225,10 @@ function rPend(){const el=$('#plist');if(!el)return;
   const ps=$('#psum');if(ps)ps.textContent=Lp.length?`${parts.join(' + ')} em aberto · ${rs(tot)} em jogo${isC()?'':' (em R$)'}`:'';
   if(!L.length){el.innerHTML='<div class="empty">Nenhuma aposta hoje.</div>';return}
   let h='',last='';const late=l=>l.date<today()||(l.date===today()&&l.time&&l.time<nowHM());
-  for(const b of L){const d=betKey(b).slice(0,10);if(d!==last){last=d;h+=`<div class="day"><span>${dayLabel(d)}</span></div>`}
+  let sep=false;
+  for(const b of [...Lp.sort(byAsc),...Ld.sort(byAsc)]){const d=betKey(b).slice(0,10);
+    if(b.result!=='pending'){if(!sep){sep=true;h+=`<div class="day" style="margin-top:22px"><span>Encerradas hoje</span></div>`}}
+    else if(d!==last){last=d;h+=`<div class="day"><span>${dayLabel(d)}</span></div>`}
     const al=liveAllocs(b.id),s=sumAl(al),legs=legsSorted(b),idx=l=>legsOf(b).indexOf(l);
     const meta=isC()?`${esc(b.book)} · ${rs(s.st)}`:`${esc(b.book)} · ${al.length} conta${al.length===1?'':'s'}${isG()?' dos seus clientes':''} · ${curTotals(al)}`;
     if(b.kind==='simple'||!b.kind){const l=legs[0];
