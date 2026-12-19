@@ -969,7 +969,7 @@ const QS=new URLSearchParams(location.search);
 const DEMO=QS.has('demo');
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 /* atualização automática: o GitHub guarda a página em cache por alguns minutos; ao detectar versão nova, recarrega sozinho */
-const BUILD='1797633998';
+const BUILD='1797644851';
 async function checkUpdate(){if(DEMO||location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
   if(m&&m[1]!==BUILD&&!document.querySelector('#modal.open')&&!F&&!(typeof tgPending==='function'&&tgPending())){const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u.toString())}}catch{}}
 if(new URLSearchParams(location.search).get('v')&&!DEMO){const u=new URL(location.href);u.searchParams.delete('v');history.replaceState(null,'',u.toString())}
@@ -1367,9 +1367,12 @@ function rPend(){const el=$('#plist');if(!el)return;
   const Ld=visBets().filter(b=>b.result!=='pending'&&b.status!=='canceled'&&(dayOfTs(b.settledAt)||betKey(b).slice(0,10))===today());
   const L=[...Lp,...Ld].sort(byAsc);
   let tot=0;for(const b of Lp)tot+=sumAl(liveAllocs(b.id).filter(a=>a.result==='pending')).st;
-  let dpl=0,g=0,r=0,v=0;for(const b of Ld){const p=sumAl(liveAllocs(b.id)).pl;dpl+=p;const x=betGR(b,p);if(x==='g')g++;else if(x==='r')r++;else v++}
+  let dpl=0,g=0,r=0,v=0;for(const b of Ld){const p=sumAl(liveAllocs(b.id)).pl;dpl+=p;if(b.kind&&b.kind!=='simple')continue;const x=betGR(b,p);if(x==='g')g++;else if(x==='r')r++;else v++}
+  /* seleções de sistemas (e múltiplas) do dia, contadas uma a uma */
+  let sg=0,sr=0,sv=0,hasM=false;for(const b of L){if(!b.kind||b.kind==='simple')continue;if(b.kind==='multiple')hasM=true;for(const l of legsOf(b)){const x=l.result;if(x==='win'||x==='hw')sg++;else if(x==='loss'||x==='hl')sr++;else if(x==='void')sv++}}
+  const gr=(a,b2)=>`<i class="${a?'pos':''}" style="font-style:normal">${a}</i> · <i class="${b2?'neg':''}" style="font-style:normal">${b2}</i>`;
   const nk=k=>Lp.filter(b=>(b.kind||'simple')===k).length,parts=[[nk('simple'),'aposta simples','apostas simples'],[nk('multiple'),'múltipla','múltiplas'],[nk('system'),'sistema','sistemas']].filter(x=>x[0]).map(([n,s1,sn])=>`${n} ${n===1?s1:sn}`);
-  const pd=$('#pday');if(pd)pd.innerHTML=`<div class="kp" style="margin-bottom:12px">${kpi('Resultado do dia',Ld.length?brl(dpl):'—',Ld.length?`${Ld.length} aposta${Ld.length===1?'':'s'} encerrada${Ld.length===1?'':'s'} hoje`:'nenhuma encerrada hoje',Ld.length?(dpl>0.004?'pos':dpl<-0.004?'neg':''):'')}${kpi('Em aberto',rs(tot),Lp.length?parts.join(' + '):'nenhuma aposta em aberto')}${kpi('Greens hoje',g,'',g?'pos':'')}${kpi('Reds hoje',r,v?`${v} devolvida${v===1?'':'s'}`:'',r?'neg':'')}</div>`;
+  const pd=$('#pday');if(pd)pd.innerHTML=`<div class="kp" style="margin-bottom:12px">${kpi('Resultado do dia',Ld.length?brl(dpl):'—',Ld.length?`${Ld.length} aposta${Ld.length===1?'':'s'} encerrada${Ld.length===1?'':'s'} hoje`:'nenhuma encerrada hoje',Ld.length?(dpl>0.004?'pos':dpl<-0.004?'neg':''):'')}${kpi('Em aberto',rs(tot),Lp.length?parts.join(' + '):'nenhuma aposta em aberto')}${kpi('Simples hoje',gr(g,r),`greens · reds${v?` · ${v} devolvida${v===1?'':'s'}`:''}`)}${kpi(hasM?'Seleções de sistemas e múltiplas':'Seleções dos sistemas',gr(sg,sr),`greens · reds${sv?` · ${sv} devolvida${sv===1?'':'s'}`:''}`)}</div>`;
   const ps=$('#psum');if(ps)ps.textContent=Lp.length?`${parts.join(' + ')} em aberto · ${rs(tot)} em jogo${isC()?'':' (em R$)'}`:'';
   if(!L.length){el.innerHTML='<div class="empty">Nenhuma aposta hoje.</div>';return}
   let h='',last='';const late=l=>l.date<today()||(l.date===today()&&l.time&&l.time<nowHM());
