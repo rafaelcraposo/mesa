@@ -264,6 +264,7 @@ html[data-theme="dark"] .rf.big{color:#EEF2F7;border-bottom-color:var(--mint)}ht
 .rf.sm{font-size:22px;color:var(--navy);border-bottom-color:#16805A}.rf.sm em{color:#16805A}
 .loginmark{text-align:center;margin:2vh 0 18px}
 body.saving .btn.pri,body.saving button[type=submit]{opacity:.6;cursor:progress}
+.kp.pday{grid-template-columns:repeat(auto-fill,minmax(205px,1fr))}@media(max-width:560px){.kp.pday{grid-template-columns:1fr 1fr}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('table.rows td:not([data-l]),table.alloc td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan||1;const h=c.closest('table').querySelector('thead tr')?.cells[i];c.dataset.l=h?.textContent||'';const r=h?.dataset.r;if(r)c.classList.add(...r.split(' '))}}).observe(document,{childList:true,subtree:true})</script>
 <script>try{if(localStorage.getItem('mesa-tema')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
